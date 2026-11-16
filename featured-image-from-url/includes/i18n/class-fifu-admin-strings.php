@@ -228,8 +228,29 @@ class Fifu_Admin_Strings {
         $fifu['title']['support'] = function () {
             _e("Technical support", FIFU_SLUG);
         };
-        $fifu['broken-links']['desc'] = function () {
-            _e("Posts with broken featured image links will be listed below. Select a post to open its editor.", FIFU_SLUG);
+        $fifu['broken-links']['scan_info'] = function () {
+            return __("Run a one-time check of all remote featured image URLs. Keep this browser tab open until the scan finishes, but you can switch to other tabs. Images are checked one at a time to reduce server load. The scan stops automatically when all images have been checked. A link is listed as broken after one failed check. If a later check succeeds, it is removed from the list. This is an alternative to automatic checking while visitors browse your website.", FIFU_SLUG);
+        };
+        $fifu['broken-links']['last_checked'] = function () {
+            _e("Last Checked", FIFU_SLUG);
+        };
+        $fifu['broken-links']['automatic_desc'] = function () {
+            _e("Automatically check featured image URLs while visitors browse your website.", FIFU_SLUG);
+        };
+        $fifu['broken-links']['error'] = function () {
+            return __("The scan could not continue. Your progress is saved; switch the manual scan on to resume.", FIFU_SLUG);
+        };
+        $fifu['broken-links']['loading'] = function () {
+            return __("Loading broken links…", FIFU_SLUG);
+        };
+        $fifu['broken-links']['load_error'] = function () {
+            return __("Could not load broken links. Check your connection and retry.", FIFU_SLUG);
+        };
+        $fifu['broken-links']['retry'] = function () {
+            return __("Retry", FIFU_SLUG);
+        };
+        $fifu['broken-links']['scan_title'] = function () {
+            return __("Manual scan all images now", FIFU_SLUG);
         };
         $fifu['broken-links']['post'] = function () {
             _e("Post", FIFU_SLUG);

@@ -83,7 +83,8 @@ final class Fifu_Admin_Menu
         wp_enqueue_style('fifu-base-ui-css', plugins_url('/admin/html/css/base-ui.css', FIFU_PLUGIN_FILE), [], Fifu_Plugin_Info::get_enqueue_version());
         wp_enqueue_style('fifu-menu-css', plugins_url('/admin/html/css/menu.css', FIFU_PLUGIN_FILE), [], Fifu_Plugin_Info::get_enqueue_version());
         wp_enqueue_style('fifu-pro-css', plugins_url('/admin/html/css/pro.css', FIFU_PLUGIN_FILE), [], Fifu_Plugin_Info::get_enqueue_version());
-        wp_enqueue_script('fifu-menu-js', plugins_url('/admin/html/js/menu.js', FIFU_PLUGIN_FILE), ['jquery', 'jquery-ui'], Fifu_Plugin_Info::get_enqueue_version());
+        wp_enqueue_script('fifu-link-checker-scan-js', plugins_url('/admin/html/js/link-checker-scan.js', FIFU_PLUGIN_FILE), [], Fifu_Plugin_Info::get_enqueue_version());
+        wp_enqueue_script('fifu-menu-js', plugins_url('/admin/html/js/menu.js', FIFU_PLUGIN_FILE), ['jquery', 'jquery-ui', 'heartbeat', 'fifu-link-checker-scan-js'], Fifu_Plugin_Info::get_enqueue_version());
         wp_enqueue_style('fifu-auto-share-css', plugins_url('/admin/html/css/auto-share.css', FIFU_PLUGIN_FILE), [], Fifu_Plugin_Info::get_enqueue_version());
 
         wp_localize_script('fifu-menu-js', 'fifuScriptVars', [
@@ -92,11 +93,25 @@ final class Fifu_Admin_Menu
             'nonce' => wp_create_nonce('wp_rest'),
             'adminAjaxUrl' => esc_url_raw(admin_url('admin-ajax.php')),
             'brokenLinksNonce' => wp_create_nonce('fifu_broken_links'),
+            'manualScanNonce' => wp_create_nonce('fifu_manual_url_scan'),
             'restNamespaceV1' => defined('FIFU_REST_NAMESPACE_V1') ? FIFU_REST_NAMESPACE_V1 : FIFU_SLUG . '/v1',
             'restNamespaceV2' => defined('FIFU_REST_NAMESPACE_V2') ? FIFU_REST_NAMESPACE_V2 : FIFU_SLUG . '/v2',
             'wait' => $fifu['php']['message']['wait'](),
             'wait1' => $fifu['php']['message']['wait1'](),
             'noBrokenImageUrls' => __('No Broken Links', FIFU_SLUG),
+            /* translators: 1: images checked, 2: total eligible images in this scan. */
+            'scanProgress' => __('%1$d / %2$d checked.', FIFU_SLUG),
+            /* translators: 1: images checked, 2: total eligible images in this scan. */
+            'scanComplete' => __('Complete. %1$d / %2$d checked.', FIFU_SLUG),
+            'scanError' => $fifu['broken-links']['error'](),
+            'scanReady' => __('Ready to scan.', FIFU_SLUG),
+            /* translators: 1: images checked, 2: total eligible images in this scan. */
+            'scanPausedStatus' => __('Paused. %1$d / %2$d checked.', FIFU_SLUG),
+            /* translators: 1: images checked, 2: total eligible images in this scan. */
+            'scanStopped' => __('Scan stopped. %1$d / %2$d checked. Please try again.', FIFU_SLUG),
+            'brokenLinksLoadError' => $fifu['broken-links']['load_error'](),
+            'scanSessionExpired' => __('Your WordPress login session expired. Log in again, return to this page, and switch the manual scan on. Your progress is saved.', FIFU_SLUG),
+            'scanForbidden' => __('Your account is no longer allowed to scan featured image URLs. Ask a site administrator for access.', FIFU_SLUG),
             'saving' => $fifu['word']['saving'](),
             'saved' => $fifu['word']['saved'](),
             'error' => $fifu['word']['error'](),

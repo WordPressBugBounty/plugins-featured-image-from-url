@@ -10,7 +10,7 @@ defined('ABSPATH') || exit;
 final class Fifu_Url_Validation_Policy
 {
     public const RETRY_AFTER_HOURS = 24;
-    public const BROKEN_AFTER_FAILURES = 3;
+    public const BROKEN_AFTER_FAILURES = 1;
 
     public static function is_due(?string $lastAttempt, \DateTimeImmutable $now): bool
     {
@@ -33,7 +33,7 @@ final class Fifu_Url_Validation_Policy
             return 0;
         }
 
-        return max(0, $currentFailures) + 1;
+        return max(1, $currentFailures);
     }
 
     public static function is_broken(int $failureCount): bool

@@ -43,6 +43,7 @@ final class Fifu_Db2_Url_Validation_Schema {
 
 		return false !== stripos( $error, 'unknown column' )
 			&& ( false !== stripos( $error, 'validation_failures' )
+				|| false !== stripos( $error, 'validation_last_counted_failure_at' )
 				|| false !== stripos( $error, 'validation_checked_at' )
 				|| false !== stripos( $error, 'validation_queued_at' ) );
 	}

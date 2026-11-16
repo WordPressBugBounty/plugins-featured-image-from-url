@@ -9,8 +9,8 @@ defined('ABSPATH') || exit;
  */
 final class Fifu_Url_Validation_Worker
 {
-    private const LOCK_OPTION = 'fifu_url_validation_worker_lock';
-    private const LOCK_LEASE_SECONDS = 60;
+    public const LOCK_OPTION = 'fifu_url_validation_worker_lock';
+    private const LOCK_LEASE_SECONDS = 120;
 
     public static function register_hooks(): void
     {
@@ -24,8 +24,12 @@ final class Fifu_Url_Validation_Worker
         if (function_exists('wp_unslash')) {
             $token = wp_unslash($token);
         }
+        $dispatchOwner = $_POST['dispatch_owner'] ?? '';
+        if (function_exists('wp_unslash')) {
+            $dispatchOwner = wp_unslash($dispatchOwner);
+        }
 
-        self::process_once($token);
+        self::process_once($token, is_string($dispatchOwner) ? $dispatchOwner : null);
         wp_die('');
     }
 
@@ -34,13 +38,17 @@ final class Fifu_Url_Validation_Worker
      *
      * @param mixed $token
      */
-    public static function process_once($token): bool
+    public static function process_once($token, ?string $dispatchOwner = null): bool
     {
         if (!Fifu_Url_Validation_Queue::is_valid_worker_token($token)) {
             return false;
         }
 
-        if (!self::acquire_worker_lock()) {
+        $lockOwner = self::acquire_validation_lock();
+        if ($lockOwner === false) {
+            if ($dispatchOwner !== null && $dispatchOwner !== '') {
+                Fifu_Url_Validation_Queue::release_dispatch_lease($dispatchOwner);
+            }
             return false;
         }
 
@@ -64,8 +72,10 @@ final class Fifu_Url_Validation_Worker
 
             $processed = true;
         } finally {
-            delete_option(self::LOCK_OPTION);
-            Fifu_Url_Validation_Queue::release_dispatch_lease();
+            self::release_validation_lock($lockOwner);
+            if ($dispatchOwner !== null && $dispatchOwner !== '') {
+                Fifu_Url_Validation_Queue::release_dispatch_lease($dispatchOwner);
+            }
         }
 
         if ($processed && $repository->get_next_queued_url() !== null) {
@@ -75,13 +85,79 @@ final class Fifu_Url_Validation_Worker
         return $processed;
     }
 
-    private static function acquire_worker_lock(): bool
+    /** Shared by automatic and manual processing to prevent concurrent checks. */
+    /** @return string|false An owner token, or false when another request owns the lock. */
+    public static function acquire_validation_lock()
     {
-        $lockValue = get_option(self::LOCK_OPTION, false);
-        if (is_numeric($lockValue) && (time() - (int) $lockValue) > self::LOCK_LEASE_SECONDS) {
-            delete_option(self::LOCK_OPTION);
+        return self::acquire_option_lock(self::LOCK_OPTION, self::LOCK_LEASE_SECONDS);
+    }
+
+    /**
+     * Acquires a non-autoloaded option lock, replacing expired owners atomically.
+     *
+     * @return string|false
+     */
+    public static function acquire_option_lock(string $option, int $leaseSeconds)
+    {
+        self::clear_option_cache($option);
+        $current = get_option($option, false);
+        $owner = time() . '-' . bin2hex(random_bytes(16));
+        if ($current === false) {
+            return add_option($option, $owner, '', 'no') ? $owner : false;
         }
 
-        return add_option(self::LOCK_OPTION, (string) time(), '', 'no');
+        $timestamp = is_numeric($current) ? (int) $current : 0;
+        if (is_string($current) && preg_match('/^(\d+)-/', $current, $matches)) {
+            $timestamp = (int) $matches[1];
+        }
+        if ($timestamp <= 0 || (time() - $timestamp) <= $leaseSeconds) {
+            return false;
+        }
+
+        global $wpdb;
+        $table = isset($wpdb->options) ? $wpdb->options : $wpdb->prefix . 'options';
+        $query = $wpdb->prepare(
+            "UPDATE {$table} SET option_value = %s WHERE option_name = %s AND option_value = %s",
+            $owner,
+            $option,
+            (string) $current
+        );
+        $updated = $wpdb->query($query);
+        if ((int) $updated !== 1) {
+            return false;
+        }
+        self::clear_option_cache($option);
+        return $owner;
+    }
+
+    /** Deletes a lock only if this request still owns its exact token. */
+    public static function release_validation_lock(string $owner): bool
+    {
+        return self::release_option_lock(self::LOCK_OPTION, $owner);
+    }
+
+    public static function release_option_lock(string $option, string $owner): bool
+    {
+        global $wpdb;
+        $table = isset($wpdb->options) ? $wpdb->options : $wpdb->prefix . 'options';
+        $query = $wpdb->prepare(
+            "DELETE FROM {$table} WHERE option_name = %s AND option_value = %s",
+            $option,
+            $owner
+        );
+        $deleted = $wpdb->query($query);
+        if ((int) $deleted > 0) {
+            self::clear_option_cache($option);
+            return true;
+        }
+        return false;
+    }
+
+    private static function clear_option_cache(string $option): void
+    {
+        if (function_exists('wp_cache_delete')) {
+            wp_cache_delete($option, 'options');
+            wp_cache_delete('alloptions', 'options');
+        }
     }
 }

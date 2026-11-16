@@ -134,26 +134,63 @@ final class Fifu_WPML_Integration
         }
     }
 
-    private static function copy_effective_fifu_image_state(int $targetId, string $featuredValue): void
-    {
-        Fifu_Developer_Media_Service::set_image($targetId, $featuredValue);
+    private static function copy_effective_fifu_image_state(
+        int $targetId,
+        string $featuredValue
+    ): void {
+        /*
+         * The developer service already persists the featured image to DB2.
+         *
+         * Only attempt fallback persistence when the primary write fails.
+         * Avoid a second DB2 write after successful synchronization.
+         */
+        $synced = Fifu_Developer_Media_Service::set_image(
+            $targetId,
+            $featuredValue
+        );
 
-        self::persist_db2_featured_image_fallback($targetId, $featuredValue);
+        if ($synced) {
+            return;
+        }
+
+        self::persist_db2_featured_image_fallback(
+            $targetId,
+            $featuredValue
+        );
     }
 
-    private static function persist_db2_featured_image_fallback(int $postId, string $featuredValue): void
-    {
-        $manager = function_exists('fifu_db2_manager') ? fifu_db2_manager() : null;
+    private static function persist_db2_featured_image_fallback(
+        int $postId,
+        string $featuredValue
+    ): void {
+        $manager = function_exists('fifu_db2_manager')
+            ? fifu_db2_manager()
+            : null;
+
         if (!$manager instanceof Fifu_Db2_Manager) {
             return;
         }
 
-        if (method_exists($manager, 'deletePostMappings')) {
-            $manager->deletePostMappings($postId, 'image', 0);
+        /*
+         * savePostUrl() upserts the mapping at index 0.
+         *
+         * Never delete the existing mapping before attempting
+         * its replacement. If validation or persistence fails,
+         * the previous mapping must remain available.
+         */
+        $saved = $manager->savePostUrl(
+            $postId,
+            'image',
+            0,
+            $featuredValue
+        );
+
+        if (!$saved) {
+            return;
         }
 
-        $manager->savePostUrl($postId, 'image', 0, $featuredValue);
         clean_post_cache($postId);
+        wp_cache_delete($postId, 'post_meta');
     }
 
 

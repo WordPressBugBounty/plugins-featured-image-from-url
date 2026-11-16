@@ -3189,22 +3189,59 @@
                                                 value="">
                                         </form>
                                     </th>
+                                    <td class="fifu-link-checker-auto-description"><?php $fifu['broken-links']['automatic_desc']() ?></td>
                                 </tr>
                             </table>
                         </div>
-                        <div id="tabsLinkChecker-broken-links">
-                            <?php $fifu['broken-links']['desc']() ?>
-                            <br>
-                            <div style="background:white;padding:10px;border-radius:1em;">
-                                <table id="fifu_broken_links_table" class="display cell-border">
-                                    <thead>
-                                        <tr>
-                                            <th><?php $fifu['broken-links']['post']() ?></th>
-                                            <th><?php $fifu['broken-links']['url']() ?></th>
-                                        </tr>
-                                    </thead>
-                                    <tbody></tbody>
-                                </table>
+                        <div id="tabsLinkChecker-broken-links" aria-busy="true">
+                            <div class="greybox fifu-link-checker-layout">
+                                <div id="fifu_broken_links_loading" class="fifu-broken-links-loading" role="status" aria-live="polite">
+                                    <span class="spinner is-active" aria-hidden="true"></span>
+                                    <span><?php echo esc_html($fifu['broken-links']['loading']()); ?></span>
+                                </div>
+                                <div id="fifu_broken_links_error" class="fifu-broken-links-error" role="alert" hidden>
+                                    <span id="fifu_broken_links_error_message"></span>
+                                    <button type="button" id="fifu_broken_links_retry_button" class="button button-secondary"><?php echo esc_html($fifu['broken-links']['retry']()); ?></button>
+                                </div>
+                                <div id="fifu_broken_links_interface" hidden>
+                                    <div class="fifu-link-checker-cards">
+                                        <section class="fifu-link-checker-card">
+                                            <div class="fifu-link-checker-card-header">
+                                                <strong><?php $fifu['link_checker']['tab']['broken-links']() ?></strong>
+                                            </div>
+                                            <div id="fifu_broken_links_datatable_area" class="fifu-link-checker-datatable-area">
+                                                <table id="fifu_broken_links_table" class="display cell-border">
+                                                    <thead>
+                                                        <tr>
+                                                            <th><?php $fifu['broken-links']['post']() ?></th>
+                                                            <th><?php $fifu['broken-links']['url']() ?></th>
+                                                            <th><?php $fifu['broken-links']['last_checked']() ?></th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody></tbody>
+                                                </table>
+                                            </div>
+                                        </section>
+                                        <section class="fifu-link-checker-card fifu-manual-scan-section">
+                                            <div class="fifu-link-checker-card-header">
+                                                <div class="fifu-manual-scan-heading-group">
+                                                    <strong><?php echo esc_html($fifu['broken-links']['scan_title']()); ?></strong>
+                                                    <span class="fifu-manual-scan-info-wrap">
+                                                        <span class="dashicons dashicons-info fifu-manual-scan-info" tabindex="0" role="img" aria-label="<?php esc_attr_e('Manual scan information', FIFU_SLUG); ?>" aria-describedby="fifu_manual_scan_tooltip"></span>
+                                                        <span id="fifu_manual_scan_tooltip" class="fifu-manual-scan-tooltip" role="tooltip"><?php echo esc_html($fifu['broken-links']['scan_info']()); ?></span>
+                                                    </span>
+                                                </div>
+                                            </div>
+                                            <div id="fifu_manual_scan_controls" class="fifu-manual-scan-controls">
+                                                <button type="button" id="fifu_manual_scan_toggle" class="toggleoff fifu-manual-scan-toggle" role="switch" aria-checked="false" aria-label="<?php esc_attr_e('Turn manual image scan on or off', FIFU_SLUG); ?>">
+                                                    <span class="screen-reader-text"><?php esc_html_e('Manual image scan', FIFU_SLUG); ?></span>
+                                                </button>
+                                                <span id="fifu_manual_scan_status" role="status" aria-live="polite"><?php esc_html_e('Ready to scan.', FIFU_SLUG); ?></span>
+                                                <span id="fifu_manual_scan_spinner" class="spinner" aria-hidden="true"></span>
+                                            </div>
+                                        </section>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>

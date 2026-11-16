@@ -137,8 +137,14 @@ class Fifu_Post_Attachment_Sync_Service
 
     private static function delete_fifu_attachment_with_remote_metadata(int $attachment_id, int $exclude_reference_post_id = 0): void
     {
-        $references = self::get_attachment_repository()->get_attachment_reference_post_ids(
-            $attachment_id,
+        /*
+         * Use the conservative reference-checking API.
+         *
+         * It also protects supported term references and fails closed
+         * when postmeta verification is incomplete.
+         */
+        $references = self::get_attachment_repository()->get_referenced_attachment_ids(
+            [$attachment_id],
             $exclude_reference_post_id
         );
         if ($references) {
@@ -493,160 +499,22 @@ class Fifu_Post_Attachment_Sync_Service
     }
 
     /**
-     * Delete the FIFU-owned featured attachment before its post is deleted.
+     * Preserve virtual attachments when their parent post is deleted.
      *
-     * @param int $post_id Post ID.
+     * FIFU deliberately does not perform automatic attachment deletion,
+     * reference scans, or ownership reassignment in this lifecycle.
+     *
+     * WordPress core handles attachment reparenting during wp_delete_post().
+     *
+     * Keeping this method provides compatibility with existing callers,
+     * but invoking it must not delete or modify attachment records.
+     *
+     * @param mixed $post_id Post ID.
      * @return void
      */
     public static function handle_post_deleted($post_id): void
     {
-        $post_id = is_numeric($post_id) ? (int) $post_id : 0;
-
-        if ($post_id <= 0) {
-            return;
-        }
-
-        $attachmentId = (int) get_post_thumbnail_id($post_id);
-
-        if ($attachmentId <= 0) {
-            return;
-        }
-
-        $defaultAttachmentId = 0;
-
-        if (Fifu_Options_Utils::is_on('fifu_enable_default_url')) {
-            $defaultAttachmentId = (int) get_option(
-                'fifu_default_attach_id'
-            );
-        }
-
-        if (
-            $defaultAttachmentId > 0
-            && $attachmentId === $defaultAttachmentId
-        ) {
-            return;
-        }
-
-        $attachmentRepository =
-            self::get_attachment_repository();
-
-        if (
-            !$attachmentRepository->is_fifu_attachment(
-                $attachmentId
-            )
-            || !self::is_attachment_owned_by_post(
-                $attachmentId,
-                $post_id
-            )
-        ) {
-            return;
-        }
-
-        $referencingPostIds = $attachmentRepository->get_media_reference_post_ids(
-            $attachmentId,
-            $post_id
-        );
-        if ($referencingPostIds) {
-            $validReferencePostIds = [];
-            foreach ($referencingPostIds as $referencingPostId) {
-                if (get_post($referencingPostId)) {
-                    $validReferencePostIds[] = $referencingPostId;
-                }
-            }
-
-            $replacementParentId = $validReferencePostIds[0] ?? 0;
-            if ($replacementParentId > 0) {
-                global $wpdb;
-                $updatedRows = $wpdb->update(
-                    $wpdb->posts,
-                    ['post_parent' => $replacementParentId],
-                    ['ID' => $attachmentId],
-                    ['%d'],
-                    ['%d']
-                );
-                clean_post_cache($attachmentId);
-
-                $readPersistedParent = static function () use ($wpdb, $attachmentId): int {
-                    return (int) $wpdb->get_var(
-                        $wpdb->prepare(
-                            "SELECT post_parent FROM {$wpdb->posts} WHERE ID = %d",
-                            $attachmentId
-                        )
-                    );
-                };
-
-                $persistedParentId = $readPersistedParent();
-                $validReferenceParentLookup = array_fill_keys($validReferencePostIds, true);
-                if (
-                    $persistedParentId === $replacementParentId
-                    || $persistedParentId === 0
-                    || isset($validReferenceParentLookup[$persistedParentId])
-                ) {
-                    clean_post_cache($attachmentId);
-                    return;
-                }
-
-                $recoveryRows = null;
-                if ($persistedParentId === $post_id) {
-                    $recoverySql = $wpdb->prepare(
-                        "UPDATE {$wpdb->posts}
-                         SET post_parent = %d
-                         WHERE ID IN (%d)
-                           AND post_type = %s
-                           AND post_author = %d
-                           AND post_name NOT LIKE %s
-                           AND post_parent = %d",
-                        $replacementParentId,
-                        $attachmentId,
-                        'attachment',
-                        Fifu_Options_Utils::get_author(),
-                        'fifu-category-%',
-                        $post_id
-                    );
-                    $recoveryRows = $wpdb->query($recoverySql);
-                    $persistedParentId = $readPersistedParent();
-                }
-
-                if (
-                    $persistedParentId === $replacementParentId
-                    || $persistedParentId === 0
-                    || isset($validReferenceParentLookup[$persistedParentId])
-                ) {
-                    clean_post_cache($attachmentId);
-                    return;
-                }
-
-                $firstResult = $updatedRows === false ? 'false' : (string) $updatedRows;
-                $recoveryResult = $recoveryRows === null
-                    ? 'not attempted because the attachment parent changed'
-                    : ($recoveryRows === false ? 'false' : (string) $recoveryRows);
-                error_log(sprintf(
-                    'FIFU: Attachment %d remains attached to post %d after reassignment to post %d failed (initial update: %s; guarded recovery: %s; current parent: %d). The shared attachment was preserved.',
-                    $attachmentId,
-                    $post_id,
-                    $replacementParentId,
-                    $firstResult,
-                    $recoveryResult,
-                    $persistedParentId
-                ));
-
-                // Preserve shared media if both database writes fail. WordPress
-                // may still apply its native parent handling during deletion.
-                return;
-            }
-        }
-
-        $cleanup = self::get_cleanup();
-
-        $cleanup->delete_attachment_file_and_alt(
-            [$attachmentId],
-            $post_id
-        );
-
-        $cleanup->delete_fifu_attachments(
-            [$attachmentId],
-            $post_id
-        );
+        // Intentionally non-destructive.
     }
 
     /**
@@ -728,26 +596,101 @@ $is_wvs = Fifu_Woocommerce_Context::is_woo_variation_swatches_taxonomy($term_id)
         }
 
         if (!$url) {
-if ($has_fifu_attachment && $att_id && Fifu_Attachment_Update_Service::is_fifu_owned((int) $att_id)) {
-                // Preserve the established removal of an empty category record,
-                // which has no file data for WordPress to delete.
+            if (
+                $has_fifu_attachment
+                && $att_id
+                && Fifu_Attachment_Update_Service::is_fifu_owned(
+                    (int) $att_id
+                )
+            ) {
+                /*
+                 * Detach this term before inspecting remaining references.
+                 *
+                 * The conservative reference API includes termmeta references.
+                 * Checking references before detaching the current term would
+                 * incorrectly protect this attachment from legitimate cleanup.
+                 */
+                update_term_meta(
+                    $term_id,
+                    'thumbnail_id',
+                    0
+                );
+
+                if ($is_wvs) {
+                    delete_term_meta(
+                        $term_id,
+                        'product_attribute_image'
+                    );
+                }
+
+                /*
+                 * Never delete an attachment if its owning term still
+                 * references it because the metadata update failed.
+                 */
                 if (
-                    Fifu_Attachment_Update_Service::get_attachment_remote_url((int) $att_id) === ''
-                    && !metadata_exists('post', (int) $att_id, '_wp_attached_file')
-                    && !metadata_exists('post', (int) $att_id, '_wp_attachment_metadata')
-                    && !metadata_exists('post', (int) $att_id, '_wp_attachment_backup_sizes')
+                    (int) get_term_meta(
+                        $term_id,
+                        'thumbnail_id',
+                        true
+                    ) === (int) $att_id
+                ) {
+                    return;
+                }
+
+                /*
+                 * Preserve the established handling for completely empty
+                 * virtual attachments.
+                 */
+                if (
+                    Fifu_Attachment_Update_Service::get_attachment_remote_url(
+                        (int) $att_id
+                    ) === ''
+                    && !metadata_exists(
+                        'post',
+                        (int) $att_id,
+                        '_wp_attached_file'
+                    )
+                    && !metadata_exists(
+                        'post',
+                        (int) $att_id,
+                        '_wp_attachment_metadata'
+                    )
+                    && !metadata_exists(
+                        'post',
+                        (int) $att_id,
+                        '_wp_attachment_backup_sizes'
+                    )
                     && !get_attached_file((int) $att_id)
                     && !wp_get_attachment_metadata((int) $att_id)
                 ) {
-                    wp_delete_attachment($att_id);
+                    /*
+                     * A blank virtual attachment may still be referenced by
+                     * another post or term.
+                     *
+                     * The owning term has already been detached above.
+                     *
+                     * Use the conservative reference API before deleting.
+                     * Incomplete scans and database errors protect candidates.
+                     */
+                    $remainingReferences =
+                        $attachment_repo->get_referenced_attachment_ids(
+                            [(int) $att_id]
+                        );
+
+                    if ($remainingReferences === []) {
+                        wp_delete_attachment((int) $att_id);
+                    }
                 } else {
-                    self::delete_fifu_attachment_with_remote_metadata((int) $att_id);
-                }
-                update_term_meta($term_id, 'thumbnail_id', 0);
-                if ($is_wvs) {
-                    delete_term_meta($term_id, 'product_attribute_image');
+                    /*
+                     * Remaining post and term references are checked
+                     * through the conservative fail-closed API.
+                     */
+                    self::delete_fifu_attachment_with_remote_metadata(
+                        (int) $att_id
+                    );
                 }
             }
+
             return;
         }
 

@@ -40,6 +40,214 @@
     width: 60px;
 }
 
+.fifu-link-checker-auto-description {
+    font-weight: normal;
+    padding-left: 12px;
+}
+
+.fifu-link-checker-toolbar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    overflow: visible;
+}
+
+.fifu-link-checker-toolbar .dataTables_filter {
+    margin-left: auto;
+}
+
+#tabsLinkChecker-broken-links .fifu-broken-links-loading,
+#tabsLinkChecker-broken-links .fifu-broken-links-error {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-height: 300px;
+    color: #646970;
+}
+
+#tabsLinkChecker-broken-links [hidden] {
+    display: none !important;
+}
+
+#tabsLinkChecker-broken-links .fifu-broken-links-loading .spinner {
+    float: none;
+    margin: 0;
+    visibility: visible;
+}
+
+#tabsLinkChecker-broken-links .fifu-broken-links-error {
+    align-content: center;
+}
+
+#tabsLinkChecker-broken-links .fifu-link-checker-layout {
+    box-sizing: border-box;
+    width: 100%;
+    overflow: visible;
+}
+
+#tabsLinkChecker-broken-links .fifu-link-checker-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+}
+
+#tabsLinkChecker-broken-links .fifu-link-checker-card {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    background: white;
+    padding: 10px;
+    border-radius: 1em;
+    overflow: visible;
+}
+
+#tabsLinkChecker-broken-links .fifu-link-checker-card-header {
+    box-sizing: border-box;
+    background-color: #32373c;
+    text-align: center;
+    width: 100%;
+    color: white;
+    padding: 6px;
+    border-radius: 5px;
+    margin: 0 0 8px;
+    overflow: visible;
+}
+
+#tabsLinkChecker-broken-links .fifu-link-checker-datatable-area {
+    width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+    overflow-y: visible;
+}
+
+#tabsLinkChecker-broken-links .fifu-link-checker-datatable-area .dataTables_wrapper {
+    width: 100%;
+    min-width: 0;
+}
+
+#tabsLinkChecker-broken-links #fifu_broken_links_table {
+    width: 100%;
+    max-width: 100%;
+    table-layout: auto;
+}
+
+#tabsLinkChecker-broken-links #fifu_broken_links_table td:nth-child(2) {
+    overflow-wrap: anywhere;
+}
+
+#tabsLinkChecker-broken-links .fifu-manual-scan-heading-group {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    position: relative;
+    overflow: visible;
+}
+
+#tabsLinkChecker-broken-links .fifu-link-checker-card-header .fifu-manual-scan-info {
+    color: #fff;
+}
+
+#tabsLinkChecker-broken-links .fifu-manual-scan-controls {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    min-height: 30px;
+    padding: 0 4px 4px;
+    overflow: visible;
+}
+
+#tabsLinkChecker-broken-links #fifu_manual_scan_toggle {
+    box-sizing: border-box;
+    flex: 0 0 72px;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    cursor: pointer;
+}
+
+#tabsLinkChecker-broken-links #fifu_manual_scan_toggle:focus-visible {
+    outline: 2px solid #2271b1;
+    outline-offset: 2px;
+}
+
+#tabsLinkChecker-broken-links #fifu_manual_scan_toggle:disabled {
+    cursor: wait;
+    opacity: 0.75;
+}
+
+.fifu-manual-scan-info {
+    color: #646970;
+    cursor: help;
+}
+
+.fifu-manual-scan-info-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    overflow: visible;
+    z-index: 2;
+}
+
+.fifu-manual-scan-tooltip {
+    display: none;
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 0;
+    z-index: 100000;
+    width: max-content;
+    max-width: min(360px, calc(100vw - 32px));
+    padding: 8px 10px;
+    border-radius: 4px;
+    background: #1d2327;
+    color: #fff;
+    font-size: 12px;
+    line-height: 1.5;
+    white-space: normal;
+}
+
+.fifu-manual-scan-info-wrap:hover .fifu-manual-scan-tooltip,
+.fifu-manual-scan-info-wrap:focus-within .fifu-manual-scan-tooltip {
+    display: block;
+}
+
+#tabsLinkChecker-broken-links,
+#tabsLinkChecker-broken-links .dataTables_wrapper {
+    overflow: visible;
+}
+
+#tabsLinkChecker-broken-links .fifu-manual-scan-section #fifu_manual_scan_spinner {
+    float: none;
+    flex: 0 0 auto;
+    margin: 0;
+    align-self: center;
+}
+
+#tabsLinkChecker-broken-links .fifu-manual-scan-section #fifu_manual_scan_spinner.is-active {
+    visibility: visible;
+}
+
+#tabsLinkChecker-broken-links .fifu-manual-scan-section #fifu_manual_scan_status {
+    min-height: 1em;
+    line-height: 24px;
+}
+
+@media (max-width: 600px) {
+    #tabsLinkChecker-broken-links .fifu-manual-scan-controls {
+        align-items: center;
+    }
+
+    #tabsLinkChecker-broken-links .fifu-manual-scan-section #fifu_manual_scan_status {
+        flex: 1 1 180px;
+    }
+}
+
 #fifu-start-accordion > .ui-accordion-header.ui-state-active {
     border: 3px solid #3858e9;
     background: #3858e9;

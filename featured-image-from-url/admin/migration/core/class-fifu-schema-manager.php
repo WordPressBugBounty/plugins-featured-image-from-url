@@ -119,6 +119,7 @@ class Fifu_Schema_Manager {
 		$success = true;
 		$columns = array(
 			'validation_failures'    => 'SMALLINT UNSIGNED NOT NULL DEFAULT 0',
+			'validation_last_counted_failure_at' => 'DATETIME NULL',
 			'validation_checked_at'  => 'DATETIME NULL',
 			'validation_queued_at'   => 'DATETIME NULL',
 		);
@@ -145,12 +146,44 @@ class Fifu_Schema_Manager {
 			}
 		}
 
+		$revision = function_exists( 'fifu_url_validation_schema_revision' )
+			? fifu_url_validation_schema_revision()
+			: '2';
+		$revision_option = function_exists( 'fifu_url_validation_schema_version_option_name' )
+			? fifu_url_validation_schema_version_option_name()
+			: 'fifu_url_validation_schema_version';
+		$completed_revision = function_exists( 'get_option' )
+			? (string) get_option( $revision_option, '0' )
+			: '0';
+		if ( version_compare( $completed_revision, $revision, '<' ) ) {
+			$backfill_success = $this->wpdb->query(
+				"UPDATE {$table}
+				SET validation_last_counted_failure_at = COALESCE(validation_checked_at, UTC_TIMESTAMP())
+				WHERE validation_failures > 0 AND validation_last_counted_failure_at IS NULL"
+			);
+			if ( false === $backfill_success ) {
+				return false;
+			}
+		}
+
 		$verified = $this->index_exists( $table, 'idx_validation_queued_at' );
 		if ( $verified && class_exists( 'Fifu_Db2_Url_Validation_Schema', false ) ) {
 			Fifu_Db2_Url_Validation_Schema::forget( $this->wpdb, $table );
 		}
+		if ( ! $verified ) {
+			return false;
+		}
+		if ( version_compare( $completed_revision, $revision, '<' ) ) {
+			if ( ! function_exists( 'update_option' ) ) {
+				return false;
+			}
+			$updated = update_option( $revision_option, $revision );
+			if ( ! $updated && version_compare( (string) get_option( $revision_option, '0' ), $revision, '<' ) ) {
+				return false;
+			}
+		}
 
-		return $verified;
+		return true;
 	}
 
 	/**

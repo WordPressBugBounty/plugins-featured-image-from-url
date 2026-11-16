@@ -4,14 +4,14 @@
  * Plugin Name: Featured Image from URL (FIFU)
  * Plugin URI: https://fifu.app/
  * Description: Add remote featured images and WooCommerce product images from external URLs. Save storage, speed up imports, and use featured videos with FIFU PRO.
- * Version: 6.1.6
+ * Version: 6.1.7
  * Author: fifu.app
  * Author URI: https://fifu.app/
  * Requires at least: 5.6
  * Tested up to: 7.2
  * Requires PHP: 8.1
  * WC requires at least: 4.0
- * WC tested up to: 11.2.2
+ * WC tested up to: 11.3.0
  * Text Domain: featured-image-from-url
  * Domain Path: /languages
  * License: GPLv3
@@ -79,6 +79,7 @@ $helper_includes = [
     FIFU_INCLUDES_DIR . '/url/class-fifu-url-validation-checker.php',
     FIFU_INCLUDES_DIR . '/url/class-fifu-url-validation-queue.php',
     FIFU_INCLUDES_DIR . '/url/class-fifu-url-validation-worker.php',
+    FIFU_INCLUDES_DIR . '/url/class-fifu-url-validation-manual-scan.php',
     FIFU_INCLUDES_DIR . '/url/cdn/bootstrap-cdn.php',
     FIFU_INCLUDES_DIR . '/meta/class-fifu-post-type-utils.php',
     FIFU_INCLUDES_DIR . '/meta/class-fifu-post-meta-utils.php',
@@ -216,6 +217,7 @@ if (class_exists('Fifu_Wpauto_Pro_Integration')) {
 
 Fifu_Cloud_Cron_Service::register_hooks();
 Fifu_Url_Validation_Worker::register_hooks();
+Fifu_Url_Validation_Manual_Scan::register_hooks();
 require_once FIFU_ADMIN_DIR . '/menu/class-fifu-broken-links-ajax-controller.php';
 Fifu_Broken_Links_Ajax_Controller::register_hooks();
 Fifu_Woodmart_Otf_Compat::register();
@@ -469,7 +471,7 @@ function fifu_db2_key_seed_revision(): string {
 }
 
 function fifu_url_validation_schema_revision(): string {
-    return '1';
+    return '2';
 }
 
 function fifu_run_url_validation_schema_migration_for_blog(): bool {

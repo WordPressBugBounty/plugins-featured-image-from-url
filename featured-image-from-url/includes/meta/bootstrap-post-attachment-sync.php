@@ -8,13 +8,6 @@ if (!defined('ABSPATH')) {
 
 // Comments must be in English.
 // Registers lifecycle hooks that keep FIFU attachments in sync.
-add_action(
-    'before_delete_post',
-    [
-        Fifu_Post_Attachment_Sync_Service::class,
-        'handle_post_deleted',
-    ]
-);
 
 $fifuPostAttachmentSyncCallback = static function (
     $post_id,

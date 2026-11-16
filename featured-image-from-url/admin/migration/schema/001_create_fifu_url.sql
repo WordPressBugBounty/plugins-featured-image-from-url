@@ -4,6 +4,7 @@ CREATE TABLE IF NOT EXISTS {PREFIX}fifu_url (
     w    SMALLINT UNSIGNED NULL,
     h    SMALLINT UNSIGNED NULL,
     validation_failures    SMALLINT UNSIGNED  NOT NULL DEFAULT 0,
+    validation_last_counted_failure_at DATETIME NULL,
     validation_checked_at  DATETIME           NULL,
     validation_queued_at   DATETIME           NULL,
     created_at              DATETIME           NOT NULL DEFAULT CURRENT_TIMESTAMP,

@@ -31,7 +31,16 @@ final class Fifu_Db2_Normalizer {
             return null;
         }
 
-        if (filter_var($url, FILTER_VALIDATE_URL) === false) {
+        if (preg_match('//u', $url) !== 1) {
+            return null;
+        }
+
+        $validationUrl = preg_replace_callback(
+            '/[^\x00-\x7F]/',
+            static fn(array $matches): string => rawurlencode($matches[0]),
+            $url
+        );
+        if (!is_string($validationUrl) || filter_var($validationUrl, FILTER_VALIDATE_URL) === false) {
             return null;
         }
 

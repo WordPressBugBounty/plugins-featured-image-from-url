@@ -258,54 +258,514 @@ jQuery(function () {
     jQuery("#tabsCli").tabs();
     jQuery("#tabsGallery").tabs();
     var brokenLinksTableLoading = false;
+    var brokenLinksTable = null;
+    var brokenLinksInterfaceReady = false;
+    var brokenLinksInitialRequestFailed = false;
+    var brokenLinksPollTimer = null;
+    var brokenLinksPollMode = '';
+    var brokenLinksScanActive = false;
+    var brokenLinksRemoteRunning = false;
+    var brokenLinksScanCanResume = false;
+    var manualScanTransitionPending = false;
+    var manualScanLoop = null;
+    var statusRequestGeneration = 0;
+    var scanUiGeneration = 0;
+    var scanDisplayCount = 0;
+    var scanTotalCount = 0;
+
+    function formatManualScanCount(template, checked, total) {
+        return template
+            .replace('%1$d', Math.max(0, parseInt(checked, 10) || 0))
+            .replace('%2$d', Math.max(0, parseInt(total, 10) || 0));
+    }
+
+    function updateManualScanCounts(data, count) {
+        var serverCount = Math.max(0, parseInt(count, 10) || 0);
+        var serverTotal = Math.max(0, parseInt(data && data.total_urls, 10) || 0);
+        if (data && data.scan_id && data.scan_id !== currentScanId) {
+            currentScanId = data.scan_id;
+            scanDisplayCount = serverCount;
+            scanTotalCount = serverTotal;
+            return;
+        }
+        scanDisplayCount = Math.max(scanDisplayCount, serverCount);
+        if (data && data.total_urls !== undefined) {
+            scanTotalCount = serverTotal;
+        }
+    }
+
+    function brokenLinksPanelIsVisible() {
+        return jQuery('#tabsLinkChecker-broken-links').is(':visible');
+    }
+
+    function refreshBrokenLinksTable() {
+        if (!brokenLinksPanelIsVisible() || !brokenLinksTable) {
+            return;
+        }
+
+        var settings = brokenLinksTable.settings()[0];
+        if (settings && settings.jqXHR && settings.jqXHR.readyState !== 4) {
+            return;
+        }
+        brokenLinksTable.ajax.reload(null, false);
+    }
+
+    function setBrokenLinksInitialLoading() {
+        if (brokenLinksInterfaceReady) {
+            return;
+        }
+        jQuery('#tabsLinkChecker-broken-links').attr('aria-busy', 'true');
+        jQuery('#fifu_broken_links_loading').prop('hidden', false);
+        jQuery('#fifu_broken_links_error').prop('hidden', true);
+        jQuery('#fifu_broken_links_interface').prop('hidden', true);
+    }
+
+    function showBrokenLinksInitializationError(xhr) {
+        if (brokenLinksInterfaceReady) {
+            return;
+        }
+
+        var message = fifuScriptVars.brokenLinksLoadError;
+        var responseText = xhr && typeof xhr.responseText === 'string' ? xhr.responseText.trim() : '';
+        if ((xhr && xhr.status === 401) || responseText === '0') {
+            message = fifuScriptVars.scanSessionExpired;
+        } else if (xhr && xhr.status === 403) {
+            message = fifuScriptVars.scanForbidden;
+        }
+
+        jQuery('#tabsLinkChecker-broken-links').attr('aria-busy', 'false');
+        jQuery('#fifu_broken_links_loading').prop('hidden', true);
+        jQuery('#fifu_broken_links_error_message').text(message);
+        jQuery('#fifu_broken_links_error').prop('hidden', false);
+    }
+
+    function finishBrokenLinksInitialization(table) {
+        if (brokenLinksInterfaceReady) {
+            return true;
+        }
+        brokenLinksInterfaceReady = true;
+        jQuery('#tabsLinkChecker-broken-links').attr('aria-busy', 'false');
+        jQuery('#fifu_broken_links_loading').prop('hidden', true);
+        jQuery('#fifu_broken_links_error').prop('hidden', true);
+        jQuery('#fifu_broken_links_interface').prop('hidden', false);
+        table.columns.adjust();
+        setBrokenLinksPolling(manualScanIsRunning() ? 'scan' : 'idle');
+        refreshManualScanStatus();
+        return true;
+    }
+
+    function manualScanIsRunning() {
+        return brokenLinksScanActive || brokenLinksRemoteRunning;
+    }
+
+    function setManualScanToggleState(isOn, disabled) {
+        var toggle = jQuery('#fifu_manual_scan_toggle');
+        toggle.toggleClass('toggleon', isOn).toggleClass('toggleoff', !isOn);
+        toggle.attr('aria-checked', isOn ? 'true' : 'false');
+        toggle.prop('disabled', !!disabled);
+    }
+
+    function setBrokenLinksPolling(mode) {
+        if (mode && !brokenLinksPanelIsVisible()) {
+            mode = '';
+        }
+        if (brokenLinksPollTimer && brokenLinksPollMode === mode) {
+            return;
+        }
+        if (brokenLinksPollTimer) {
+            window.clearInterval(brokenLinksPollTimer);
+            brokenLinksPollTimer = null;
+        }
+        brokenLinksPollMode = mode;
+        if (!mode) {
+            return;
+        }
+        brokenLinksPollTimer = window.setInterval(function () {
+            if (!brokenLinksPanelIsVisible()) {
+                setBrokenLinksPolling('');
+                return;
+            }
+            refreshBrokenLinksTable();
+        }, mode === 'scan' ? 5000 : 15000);
+    }
+
+    function postManualScanAction(action, nonce) {
+        return new Promise(function (resolve, reject) {
+            var data = {action: action};
+            if (nonce) {
+                data.nonce = nonce;
+            }
+            jQuery.ajax({
+                url: fifuScriptVars.adminAjaxUrl,
+                type: 'POST',
+                dataType: 'json',
+                timeout: action === 'fifu_manual_scan_next' ? 90000 : 15000,
+                data: data
+            }).done(function (response) {
+                if (response && response.success === true) {
+                    resolve(response);
+                    return;
+                }
+                reject({
+                    code: response && response.data && response.data.code,
+                    recoverable: !!(response && response.data && response.data.code === 'scan_busy'),
+                    message: response && response.data && response.data.message
+                });
+            }).fail(function (xhr) {
+                var responseError = xhr && xhr.responseJSON && xhr.responseJSON.success === false;
+                var errorData = responseError ? xhr.responseJSON.data : null;
+                var responseCode = errorData && errorData.code;
+                var responseText = xhr && typeof xhr.responseText === 'string' ? xhr.responseText.trim() : '';
+                if (responseText === '0' || (xhr && xhr.status === 401)) {
+                    responseCode = 'session_expired';
+                } else if (xhr && xhr.statusText === 'timeout') {
+                    responseCode = 'request_timeout';
+                } else if (!responseError && xhr && xhr.status !== 403) {
+                    responseCode = 'transport_error';
+                }
+                var responseMessage = responseError && xhr.responseJSON.data && xhr.responseJSON.data.message;
+                reject({
+                    code: responseCode,
+                    recoverable: responseCode === 'scan_busy'
+                        || responseCode === 'request_timeout'
+                        || responseCode === 'transport_error'
+                        || (!responseError && responseCode !== 'session_expired' && responseCode !== 'forbidden'),
+                    message: responseMessage || fifuScriptVars.scanError
+                });
+            });
+        });
+    }
+
+    var authenticatedManualScanRequest = window.FifuManualScanLoop.createAuthenticatedRequest({
+        post: postManualScanAction,
+        getNonce: function () { return fifuScriptVars.manualScanNonce; },
+        setNonce: function (nonce) { fifuScriptVars.manualScanNonce = nonce; },
+        setBrokenLinksNonce: function (nonce) { fifuScriptVars.brokenLinksNonce = nonce; },
+        sessionExpiredMessage: fifuScriptVars.scanSessionExpired,
+        toUserError: function (error) {
+            if (error && error.code === 'forbidden') {
+                return {recoverable: false, message: fifuScriptVars.scanForbidden};
+            }
+            if (error && (error.code === 'session_expired' || error.code === 'nonce_expired')) {
+                return {recoverable: false, message: fifuScriptVars.scanSessionExpired};
+            }
+            return error;
+        }
+    });
+
+    function manualScanRequest(action) {
+        return authenticatedManualScanRequest(action);
+    }
+
+    jQuery(document).on('heartbeat-send.fifuManualScan', function (event, data) {
+        if (manualScanIsRunning()) {
+            data.fifu_manual_scan_nonce_refresh = true;
+        }
+    });
+    jQuery(document).on('heartbeat-tick.fifuManualScan', function (event, data) {
+        if (data && data.fifu_manual_scan_nonce) {
+            fifuScriptVars.manualScanNonce = data.fifu_manual_scan_nonce;
+        }
+        if (data && data.fifu_broken_links_nonce) {
+            fifuScriptVars.brokenLinksNonce = data.fifu_broken_links_nonce;
+        }
+    });
+
+    function refreshManualScanStatus() {
+        var requestGeneration = ++statusRequestGeneration;
+        var scanGeneration = scanUiGeneration;
+        manualScanRequest('fifu_manual_scan_status').then(function (response) {
+            if (requestGeneration !== statusRequestGeneration
+                || scanGeneration !== scanUiGeneration
+            || manualScanTransitionPending
+                || manualScanLoop.isActive()) {
+                return;
+            }
+            if (!response || !response.data) {
+                return;
+            }
+            updateManualScanCounts(response.data, response.data.processed);
+            if (response.data.status === 'running') {
+                brokenLinksRemoteRunning = true;
+                brokenLinksScanCanResume = true;
+                setManualScanToggleState(false, false);
+                jQuery('#fifu_manual_scan_spinner').removeClass('is-active');
+                jQuery('#fifu_manual_scan_status').text(formatManualScanCount(fifuScriptVars.scanProgress, scanDisplayCount, scanTotalCount));
+                setBrokenLinksPolling('scan');
+                return;
+            }
+            brokenLinksRemoteRunning = false;
+            if (response.data.status === 'idle' || response.data.status === 'completed') {
+                brokenLinksScanCanResume = false;
+                setManualScanToggleState(false, false);
+                jQuery('#fifu_manual_scan_spinner').removeClass('is-active');
+                jQuery('#fifu_manual_scan_status').text(response.data.status === 'completed'
+                    ? formatManualScanCount(fifuScriptVars.scanComplete, scanDisplayCount, scanTotalCount)
+                    : fifuScriptVars.scanReady);
+                setBrokenLinksPolling('idle');
+                return;
+            }
+            brokenLinksScanCanResume = true;
+            setManualScanToggleState(false, false);
+            jQuery('#fifu_manual_scan_spinner').removeClass('is-active');
+            jQuery('#fifu_manual_scan_status').text(formatManualScanCount(
+                response.data.status === 'paused' ? fifuScriptVars.scanPausedStatus : fifuScriptVars.scanStopped,
+                scanDisplayCount,
+                scanTotalCount
+            ));
+            setBrokenLinksPolling('idle');
+        }, function () {
+            // Status is advisory; an unavailable status request does not alter saved scan state.
+        });
+    }
+
+    var currentScanId = '';
+
+    manualScanLoop = window.FifuManualScanLoop({
+        request: manualScanRequest,
+        pauseFailureMessage: fifuScriptVars.scanError,
+        setTimeout: window.setTimeout.bind(window),
+        clearTimeout: window.clearTimeout.bind(window),
+        onStart: function () {
+            statusRequestGeneration++;
+            brokenLinksScanActive = true;
+            brokenLinksRemoteRunning = false;
+            brokenLinksScanCanResume = false;
+            manualScanTransitionPending = false;
+            setManualScanToggleState(true, false);
+            jQuery('#fifu_manual_scan_spinner').addClass('is-active');
+            jQuery('#fifu_manual_scan_status').text(scanTotalCount
+                ? formatManualScanCount(fifuScriptVars.scanProgress, scanDisplayCount, scanTotalCount)
+                : fifuScriptVars.scanReady);
+            setBrokenLinksPolling('scan');
+        },
+        onProgress: function (count, data) {
+            updateManualScanCounts(data, count);
+            jQuery('#fifu_manual_scan_status').text(formatManualScanCount(fifuScriptVars.scanProgress, scanDisplayCount, scanTotalCount));
+        },
+        onComplete: function (count, data) {
+            statusRequestGeneration++;
+            brokenLinksScanActive = false;
+            brokenLinksRemoteRunning = false;
+            brokenLinksScanCanResume = false;
+            updateManualScanCounts(data, count);
+            jQuery('#fifu_manual_scan_spinner').removeClass('is-active');
+            manualScanTransitionPending = false;
+            setManualScanToggleState(false, false);
+            jQuery('#fifu_manual_scan_status').text(formatManualScanCount(fifuScriptVars.scanComplete, scanDisplayCount, scanTotalCount));
+            setBrokenLinksPolling('idle');
+            refreshBrokenLinksTable();
+        },
+        onError: function (error) {
+            statusRequestGeneration++;
+            brokenLinksScanActive = false;
+            brokenLinksRemoteRunning = false;
+            brokenLinksScanCanResume = true;
+            jQuery('#fifu_manual_scan_spinner').removeClass('is-active');
+            manualScanTransitionPending = false;
+            setManualScanToggleState(false, false);
+            jQuery('#fifu_manual_scan_status').text(error && (error.code === 'session_expired' || error.code === 'forbidden')
+                ? error.message
+                : formatManualScanCount(fifuScriptVars.scanStopped, scanDisplayCount, scanTotalCount));
+            setBrokenLinksPolling('idle');
+        },
+        onPause: function (count, data) {
+            statusRequestGeneration++;
+            brokenLinksScanActive = false;
+            brokenLinksRemoteRunning = false;
+            brokenLinksScanCanResume = true;
+            updateManualScanCounts(data, count);
+            manualScanTransitionPending = false;
+            jQuery('#fifu_manual_scan_spinner').removeClass('is-active');
+            setManualScanToggleState(false, false);
+            jQuery('#fifu_manual_scan_status').text(formatManualScanCount(fifuScriptVars.scanPausedStatus, scanDisplayCount, scanTotalCount));
+            setBrokenLinksPolling('idle');
+        }
+    });
+
+    function beginManualScan(resume) {
+        scanUiGeneration++;
+        statusRequestGeneration++;
+        if (!resume) {
+            scanDisplayCount = 0;
+            scanTotalCount = 0;
+            currentScanId = '';
+        }
+        manualScanLoop.start(resume);
+    }
+
+    window.addEventListener('pagehide', function () {
+        if (manualScanLoop) {
+            manualScanLoop.stop();
+        }
+        brokenLinksScanActive = false;
+        brokenLinksRemoteRunning = false;
+        setBrokenLinksPolling('');
+    });
+
+    jQuery('#fifu_manual_scan_toggle').on('click', function () {
+        if (manualScanTransitionPending) {
+            return;
+        }
+        var isOn = jQuery(this).attr('aria-checked') === 'true';
+        if (isOn) {
+            statusRequestGeneration++;
+            manualScanTransitionPending = true;
+            setManualScanToggleState(false, true);
+            manualScanLoop.pause();
+            return;
+        }
+        brokenLinksRemoteRunning = false;
+        beginManualScan(brokenLinksScanCanResume);
+    });
+
+    jQuery('#fifu_broken_links_retry_button').on('click', function () {
+        if (brokenLinksInterfaceReady) {
+            return;
+        }
+        setBrokenLinksInitialLoading();
+        if (brokenLinksTable) {
+            brokenLinksInitialRequestFailed = false;
+            brokenLinksTable.ajax.reload(null, false);
+        } else {
+            initializeBrokenLinksTable();
+        }
+    });
+
+    jQuery(document).on('visibilitychange', function () {
+        if (document.hidden) {
+            setBrokenLinksPolling('');
+            return;
+        }
+        if (brokenLinksPanelIsVisible()) {
+            refreshBrokenLinksTable();
+            setBrokenLinksPolling(manualScanIsRunning() ? 'scan' : 'idle');
+            refreshManualScanStatus();
+        }
+    });
+
+    jQuery('#tabs-top').on('tabsactivate.fifuLinkChecker', function (event, ui) {
+        if (!ui.newPanel || ui.newPanel.attr('id') !== 'tabs-g') {
+            setBrokenLinksPolling('');
+            return;
+        }
+        if (brokenLinksPanelIsVisible()) {
+            refreshBrokenLinksTable();
+            setBrokenLinksPolling(manualScanIsRunning() ? 'scan' : 'idle');
+            refreshManualScanStatus();
+        }
+    });
+
+    function initializeBrokenLinksTable() {
+        if (brokenLinksInterfaceReady || brokenLinksTableLoading) {
+            return;
+        }
+
+        setBrokenLinksInitialLoading();
+        var table = jQuery('#fifu_broken_links_table');
+        if (jQuery.fn.DataTable && jQuery.fn.DataTable.isDataTable(table[0])) {
+            brokenLinksTable = table.DataTable();
+            var settings = brokenLinksTable.settings()[0];
+            if (settings && settings.jqXHR && settings.jqXHR.readyState !== 4) {
+                return;
+            }
+            brokenLinksInitialRequestFailed = false;
+            brokenLinksTable.ajax.reload(null, false);
+            return;
+        }
+
+        brokenLinksTableLoading = true;
+        if (!jQuery('#fifu-datatable-css').length) {
+            jQuery('<link>', {
+                id: 'fifu-datatable-css',
+                rel: 'stylesheet',
+                href: 'https://cdn.datatables.net/1.11.3/css/jquery.dataTables.min.css'
+            }).appendTo('head');
+        }
+
+        jQuery.getScript('https://cdn.datatables.net/1.11.3/js/jquery.dataTables.min.js')
+            .done(function () {
+                table.off('.fifuBrokenLinksInit')
+                    .on('xhr.dt.fifuBrokenLinksInit', function (event, settings, json, xhr) {
+                        if (!brokenLinksInterfaceReady && !json) {
+                            brokenLinksInitialRequestFailed = true;
+                            showBrokenLinksInitializationError(xhr);
+                            return true;
+                        }
+                        brokenLinksInitialRequestFailed = false;
+                    })
+                    .on('draw.dt.fifuBrokenLinksInit', function () {
+                        if (!brokenLinksInterfaceReady && !brokenLinksInitialRequestFailed && brokenLinksTable) {
+                            finishBrokenLinksInitialization(brokenLinksTable);
+                        }
+                    });
+
+                table.DataTable({
+                    dom: "<'fifu-link-checker-toolbar'<'dataTables_length'l><'dataTables_filter'f>>rtip",
+                    language: {emptyTable: fifuScriptVars.noBrokenImageUrls},
+                    autoWidth: false,
+                    serverSide: true,
+                    processing: false,
+                    ajax: {
+                        url: fifuScriptVars.adminAjaxUrl,
+                        type: 'POST',
+                        data: function (request) {
+                            request.action = 'fifu_broken_links';
+                            request.nonce = fifuScriptVars.brokenLinksNonce;
+                        },
+                        dataSrc: 'data'
+                    },
+                    columns: [
+                        {data: 0},
+                        {data: 1},
+                        {
+                            data: 2,
+                            width: '15%',
+                            render: function (data, type) {
+                                if (!data) {
+                                    return type === 'sort' || type === 'type' ? 0 : '';
+                                }
+                                return type === 'sort' || type === 'type' ? data.sort : data.display;
+                            }
+                        }
+                    ],
+                    order: [[2, 'desc']],
+                    initComplete: function () {
+                        if (!brokenLinksInitialRequestFailed) {
+                            finishBrokenLinksInitialization(this.api());
+                        }
+                    }
+                });
+                brokenLinksTable = table.DataTable();
+            })
+            .fail(function (xhr) {
+                showBrokenLinksInitializationError(xhr);
+            })
+            .always(function () {
+                brokenLinksTableLoading = false;
+            });
+    }
+
     jQuery("#tabsLinkChecker").tabs({
         activate: function (event, ui) {
             if (ui.newPanel.attr('id') !== 'tabsLinkChecker-broken-links') {
+                setBrokenLinksPolling('');
+                return;
+            }
+
+            if (!brokenLinksInterfaceReady) {
+                initializeBrokenLinksTable();
                 return;
             }
 
             var table = jQuery('#fifu_broken_links_table');
             if (jQuery.fn.DataTable && jQuery.fn.DataTable.isDataTable(table[0])) {
-                table.DataTable().columns.adjust();
-                return;
+                brokenLinksTable = table.DataTable();
+                brokenLinksTable.columns.adjust();
+                refreshBrokenLinksTable();
+                setBrokenLinksPolling(manualScanIsRunning() ? 'scan' : 'idle');
+                refreshManualScanStatus();
             }
-
-            if (brokenLinksTableLoading) {
-                return;
-            }
-
-            brokenLinksTableLoading = true;
-            if (!jQuery('#fifu-datatable-css').length) {
-                jQuery('<link>', {
-                    id: 'fifu-datatable-css',
-                    rel: 'stylesheet',
-                    href: 'https://cdn.datatables.net/1.11.3/css/jquery.dataTables.min.css'
-                }).appendTo('head');
-            }
-
-            jQuery.getScript('https://cdn.datatables.net/1.11.3/js/jquery.dataTables.min.js')
-                .done(function () {
-                    table.DataTable({
-                        language: {emptyTable: fifuScriptVars.noBrokenImageUrls},
-                        autoWidth: false,
-                        ajax: {
-                            url: fifuScriptVars.adminAjaxUrl,
-                            type: 'POST',
-                            data: {
-                                action: 'fifu_broken_links',
-                                nonce: fifuScriptVars.brokenLinksNonce
-                            },
-                            dataSrc: 'data'
-                        },
-                        columns: [
-                            {data: 0},
-                            {data: 1}
-                        ]
-                    });
-                })
-                .always(function () {
-                    brokenLinksTableLoading = false;
-                });
         }
     });
 

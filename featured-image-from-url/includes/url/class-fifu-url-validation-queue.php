@@ -39,12 +39,11 @@ final class Fifu_Url_Validation_Queue
 
     public static function dispatch_worker(): bool
     {
-        $lockValue = get_option(self::DISPATCH_OPTION, false);
-        if (is_numeric($lockValue) && (time() - (int) $lockValue) > self::DISPATCH_LEASE_SECONDS) {
-            delete_option(self::DISPATCH_OPTION);
-        }
-
-        if (!add_option(self::DISPATCH_OPTION, (string) time(), '', 'no')) {
+        $dispatchOwner = Fifu_Url_Validation_Worker::acquire_option_lock(
+            self::DISPATCH_OPTION,
+            self::DISPATCH_LEASE_SECONDS
+        );
+        if ($dispatchOwner === false) {
             return false;
         }
 
@@ -58,21 +57,22 @@ final class Fifu_Url_Validation_Queue
                 'body' => [
                     'action' => self::WORKER_ACTION,
                     'token' => $token,
+                    'dispatch_owner' => $dispatchOwner,
                 ],
             ]
         );
 
         if (is_wp_error($response)) {
-            delete_option(self::DISPATCH_OPTION);
+            self::release_dispatch_lease($dispatchOwner);
             return false;
         }
 
         return true;
     }
 
-    public static function release_dispatch_lease(): void
+    public static function release_dispatch_lease(string $owner): void
     {
-        delete_option(self::DISPATCH_OPTION);
+        Fifu_Url_Validation_Worker::release_option_lock(self::DISPATCH_OPTION, $owner);
     }
 
     public static function is_valid_worker_token($token): bool

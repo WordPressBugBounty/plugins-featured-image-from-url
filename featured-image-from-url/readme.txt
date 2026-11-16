@@ -4,10 +4,10 @@ Donate link: https://www.paypal.com/donate/?hosted_button_id=KY7MRYTANZN9A
 Tags: featured image, image url, external image, remote image, product image
 Requires at least: 5.6
 Tested up to: 7.2
-Stable tag: 6.1.6
+Stable tag: 6.1.7
 Requires PHP: 8.1
 WC requires at least: 4.0
-WC tested up to: 11.2.2
+WC tested up to: 11.3.0
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -307,7 +307,7 @@ No. Featured videos, featured audio, featured sliders, and remote media gallerie
 
 1. **Remote featured image:** Set a featured image for a post, page, or WooCommerce product using an external image URL.
 2. **Unsplash Image Search:** Search Unsplash and select an image for a post.
-3. **Featured Video:** Set a video URL as the featured media for a post.
+3. **Featured Video (PRO):** Set a video URL as featured media with FIFU PRO; unavailable in FIFU Free.
 4. **Product Image and Image Gallery:** Set a product image and add images to the WooCommerce gallery.
 5. **Variation Image and Gallery:** Assign images and galleries to product variations.
 6. **Quick Editor:** Preview, replace, or remove remote featured images from WordPress content lists.
@@ -322,6 +322,16 @@ No. Featured videos, featured audio, featured sliders, and remote media gallerie
 15. **Settings - Developers:** Find FIFU developer settings and integration options.
 
 == Changelog ==
+
+= 6.1.7 =
+* New: Added an option to manually scan for broken links.
+* Fix: Addressed security issues reported by Wordfence and kta1kri.
+* Enhancement: Improved the Broken Link Checker with live progress tracking and more reliable image URL checks.
+* Fix: Improved compatibility with image URLs containing non-ASCII characters and databases using different text collations.
+* Fix: Polylang now correctly synchronizes remote featured images stored in FIFU's database and handles featured-image metadata more reliably.
+* Fix: Improved WPML featured image synchronization to prevent failed updates from removing existing images.
+* Fix: Improved remote attachment cleanup to protect shared images and attachments still in use.
+* Performance: Reduced unnecessary database queries when checking whether remote attachments are still referenced.
 
 = 6.1.6 =
 * Fix: FIFU now recovers automatically from incomplete upgrades, including on multisite networks.
@@ -397,6 +407,9 @@ No. Featured videos, featured audio, featured sliders, and remote media gallerie
 * Fix: WooCommerce product featured images no longer disappear after changing a product permalink.
 
 == Upgrade Notice ==
+
+= 6.1.7 =
+* Important security fixes, improved Broken Link Checker controls, more reliable multilingual featured image synchronization, and safer remote image management.
 
 = 6.1.6 =
 * Improves recovery from incomplete upgrades, WordPress 7.2 compatibility, and Broken Link Checker reliability.

@@ -9,6 +9,30 @@ defined('ABSPATH') || exit;
  */
 class Fifu_Attachment_Repository {
 
+    /**
+     * Maximum number of postmeta rows inspected synchronously when
+     * determining attachment references.
+     *
+     * One additional row is fetched to detect incomplete scans.
+     *
+     * If the dataset exceeds this budget, destructive cleanup must
+     * fail closed and preserve candidate attachments.
+     */
+    private const REFERENCE_POSTMETA_SCAN_LIMIT = 4096;
+
+    /**
+     * Postmeta scopes conclusively known to exceed the synchronous scan budget.
+     *
+     * The WeakMap key is the wpdb instance. Each value is an array keyed by
+     * postmeta table and excluded post ID.
+     *
+     * Only successful over-budget scans are cached. Complete scans and database
+     * errors must always remain retryable.
+     *
+     * @var \WeakMap<wpdb, array<string, true>>|null
+     */
+    private static ?\WeakMap $overbudgetReferenceScans = null;
+
     /** @var wpdb */
     private wpdb $wpdb;
 
@@ -150,8 +174,8 @@ class Fifu_Attachment_Repository {
                   FROM {$this->postmeta_table} reference_meta
                   WHERE reference_meta.post_id = p.post_parent
                     AND (
-                        TRIM(reference_meta.meta_value) = CAST(p.ID AS CHAR)
-                        OR FIND_IN_SET(CAST(p.ID AS CHAR), REPLACE(reference_meta.meta_value, ' ', '')) > 0
+                        BINARY TRIM(reference_meta.meta_value) = BINARY CAST(p.ID AS CHAR)
+                        OR FIND_IN_SET(BINARY CAST(p.ID AS CHAR), BINARY REPLACE(reference_meta.meta_value, ' ', '')) > 0
                     )
               )
             ORDER BY p.ID ASC",
@@ -206,8 +230,8 @@ class Fifu_Attachment_Repository {
                    FROM {$this->postmeta_table} reference_meta
                    WHERE reference_meta.post_id = p.post_parent
                      AND (
-                         TRIM(reference_meta.meta_value) = CAST(p.ID AS CHAR)
-                         OR FIND_IN_SET(CAST(p.ID AS CHAR), REPLACE(reference_meta.meta_value, ' ', '')) > 0
+                         BINARY TRIM(reference_meta.meta_value) = BINARY CAST(p.ID AS CHAR)
+                         OR FIND_IN_SET(BINARY CAST(p.ID AS CHAR), BINARY REPLACE(reference_meta.meta_value, ' ', '')) > 0
                      )
                )
              ORDER BY p.ID ASC",
@@ -264,6 +288,18 @@ class Fifu_Attachment_Repository {
         }
 
         $rows = $this->get_attachment_reference_rows($ids, $exclude_post_id);
+        /*
+         * Reference verification was incomplete or the database read failed.
+         *
+         * Treat every candidate as protected.
+         *
+         * This deliberately favors retaining an unused attachment over
+         * deleting one that may be referenced elsewhere.
+         */
+        if ($rows === null) {
+            return $ids;
+        }
+
         $referenced = [];
         foreach ($rows as $row) {
             $meta_key = is_object($row) ? (string) ($row->meta_key ?? '') : (string) ($row['meta_key'] ?? '');
@@ -277,7 +313,12 @@ class Fifu_Attachment_Repository {
             }
         }
 
-        foreach ($this->get_attachment_term_reference_rows($ids) as $row) {
+        $termRows = $this->get_attachment_term_reference_rows($ids);
+        if ((string) $this->wpdb->last_error !== '') {
+            return $ids;
+        }
+
+        foreach ($termRows as $row) {
             $meta_key = is_object($row) ? (string) ($row->meta_key ?? '') : (string) ($row['meta_key'] ?? '');
             $meta_value = is_object($row) ? (string) ($row->meta_value ?? '') : (string) ($row['meta_value'] ?? '');
             if (!in_array($meta_key, ['thumbnail_id', 'product_attribute_image'], true)) {
@@ -338,6 +379,12 @@ class Fifu_Attachment_Repository {
         }
 
         $rows = $this->get_attachment_reference_rows([$attachment_id], $exclude_post_id);
+        if ($rows === null) {
+            throw new \RuntimeException(
+                'FIFU cannot enumerate attachment references because the postmeta scan did not complete.'
+            );
+        }
+
         $referencing_posts = [];
         foreach ($rows as $row) {
             $meta_key = is_object($row) ? (string) ($row->meta_key ?? '') : (string) ($row['meta_key'] ?? '');
@@ -374,6 +421,12 @@ class Fifu_Attachment_Repository {
         }
 
         $rows = $this->get_attachment_reference_rows([$attachment_id], $exclude_post_id);
+        if ($rows === null) {
+            throw new \RuntimeException(
+                'FIFU cannot enumerate media reference owners because the postmeta scan did not complete.'
+            );
+        }
+
         $priorities = [];
         foreach ($rows as $row) {
             $meta_key = is_object($row) ? (string) ($row->meta_key ?? '') : (string) ($row['meta_key'] ?? '');
@@ -408,39 +461,161 @@ class Fifu_Attachment_Repository {
         return array_map('intval', array_keys($priorities));
     }
 
-    /** @param int[] $ids @return array<int, object|array<string,mixed>> */
-    private function get_attachment_reference_rows(array $ids, int $exclude_post_id = 0): array
-    {
+    /**
+     * Find supported attachment references using a bounded,
+     * primary-key-ordered postmeta read.
+     *
+     * Returns null when the scan is incomplete or a database error
+     * prevents trustworthy reference verification.
+     *
+     * Null MUST NOT be interpreted as an empty reference set.
+     *
+     * @param int[] $ids
+     * @return array<int, object|array<string,mixed>>|null
+     */
+    private function get_attachment_reference_rows(
+        array $ids,
+        int $exclude_post_id = 0
+    ): ?array {
+        $ids = array_values(array_unique(array_filter(
+            array_map('intval', $ids),
+            static fn(int $id): bool => $id > 0
+        )));
 
-        $placeholders = implode(',', array_fill(0, count($ids), '%s'));
-        $clauses = ["pm.meta_value IN ({$placeholders})"];
-        $args = array_map('strval', $ids);
-
-        foreach ($ids as $id) {
-            $clauses[] = "(
-                pm.meta_key IN ('_product_image_gallery', '_wc_additional_variation_images')
-                AND FIND_IN_SET(%s, REPLACE(pm.meta_value, ' ', '')) > 0
-            )";
-            $args[] = (string) $id;
-
-            $serialized_integer_needle = '"attachment_id";i:' . $id . ';';
-            $clauses[] = 'pm.meta_value LIKE %s';
-            $args[] = '%' . $this->wpdb->esc_like($serialized_integer_needle) . '%';
-
-            $serialized_string_needle = '"attachment_id";s:' . strlen((string) $id) . ':"' . $id . '";';
-            $clauses[] = 'pm.meta_value LIKE %s';
-            $args[] = '%' . $this->wpdb->esc_like($serialized_string_needle) . '%';
+        if (!$ids) {
+            return [];
         }
 
-        $sql = "SELECT pm.post_id, pm.meta_key, pm.meta_value
-                FROM {$this->postmeta_table} pm
-                WHERE (" . implode(' OR ', $clauses) . ')';
+        /*
+         * Reuse only conclusively incomplete verification results.
+         *
+         * Different databases, postmeta tables, and excluded post IDs must
+         * remain independent.
+         *
+         * An incomplete result is never evidence that an attachment is unused.
+         */
+        $scopeKey = $this->postmeta_table . "\0" . max(0, $exclude_post_id);
+
+        if (
+            self::$overbudgetReferenceScans !== null
+            && isset(self::$overbudgetReferenceScans[$this->wpdb])
+        ) {
+            $cachedScopes = self::$overbudgetReferenceScans[$this->wpdb];
+
+            if (isset($cachedScopes[$scopeKey])) {
+                return null;
+            }
+        }
+
+        /*
+         * Read through the indexed meta_id column.
+         *
+         * Do not ask MySQL to search arbitrary meta_value content.
+         *
+         * LIMIT + 1 allows us to distinguish a complete dataset
+         * from a scan that exceeded its synchronous budget.
+         */
+        $sql = "
+            SELECT pm.post_id, pm.meta_key, pm.meta_value
+            FROM {$this->postmeta_table} pm
+            WHERE pm.meta_id > %d
+        ";
+
+        $args = [0];
+
         if ($exclude_post_id > 0) {
             $sql .= ' AND pm.post_id <> %d';
             $args[] = $exclude_post_id;
         }
 
-        return (array) $this->wpdb->get_results($this->wpdb->prepare($sql, $args));
+        $sql .= '
+            ORDER BY pm.meta_id ASC
+            LIMIT ' . (self::REFERENCE_POSTMETA_SCAN_LIMIT + 1);
+
+        $query = $this->wpdb->prepare(
+            $sql,
+            $args
+        );
+
+        $rows = $this->wpdb->get_results($query);
+
+        /*
+         * Fail closed on database errors.
+         *
+         * An empty successful result is different from a failed query.
+         */
+        if (
+            !is_array($rows)
+            || (string) $this->wpdb->last_error !== ''
+        ) {
+            return null;
+        }
+
+        /*
+         * Never interpret a partial scan as proof that an attachment
+         * is unused.
+         *
+         * A successful result containing more rows than the verification
+         * budget conclusively establishes that this scope is incomplete.
+         *
+         * Cache only this condition. Failed database reads must remain
+         * retryable, and complete scans must always observe fresh data.
+         */
+        if (
+            count($rows) > self::REFERENCE_POSTMETA_SCAN_LIMIT
+        ) {
+            if (self::$overbudgetReferenceScans === null) {
+                self::$overbudgetReferenceScans = new \WeakMap();
+            }
+
+            $cachedScopes = self::$overbudgetReferenceScans[$this->wpdb] ?? [];
+
+            $cachedScopes[$scopeKey] = true;
+
+            self::$overbudgetReferenceScans[$this->wpdb] = $cachedScopes;
+
+            return null;
+        }
+
+        /*
+         * All eligible postmeta rows were read.
+         *
+         * Perform reference matching in PHP rather than evaluating
+         * unindexed meta_value expressions in MySQL.
+         */
+        $matches = [];
+
+        foreach ($rows as $row) {
+            $meta_key = is_object($row)
+                ? (string) ($row->meta_key ?? '')
+                : (string) ($row['meta_key'] ?? '');
+
+            $meta_value = is_object($row)
+                ? (string) ($row->meta_value ?? '')
+                : (string) ($row['meta_value'] ?? '');
+
+            $serialized_references =
+                $this->serialized_value_attachment_ids(
+                    $meta_value,
+                    $ids
+                );
+
+            foreach ($ids as $id) {
+                if (
+                    $this->meta_value_references_attachment(
+                        $meta_key,
+                        $meta_value,
+                        $id,
+                        $serialized_references
+                    )
+                ) {
+                    $matches[] = $row;
+                    break;
+                }
+            }
+        }
+
+        return $matches;
     }
 
     /** @param int[] $ids @return array<int, object|array<string,mixed>> */

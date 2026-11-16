@@ -22,7 +22,7 @@ class Fifu_Rest_Quick_Edit_Controller {
         register_rest_route(self::quick_edit_rest_namespace(), '/quick_edit_variations_api/', array(
             'methods'             => 'GET',
             'callback'            => [self::class, 'handle_quick_edit_variations'],
-            'permission_callback' => [Fifu_Rest_Permissions::class, 'quick_edit_read'],
+            'permission_callback' => [Fifu_Rest_Permissions::class, 'quick_edit_variations_read'],
             'args'                => array(
                 'parent_id' => array(
                     'required' => true,
@@ -33,7 +33,7 @@ class Fifu_Rest_Quick_Edit_Controller {
         register_rest_route(self::quick_edit_rest_namespace(), '/quick_edit_item_api/', array(
             'methods'             => 'GET',
             'callback'            => [self::class, 'handle_quick_edit_item'],
-            'permission_callback' => [Fifu_Rest_Permissions::class, 'quick_edit_read'],
+            'permission_callback' => [Fifu_Rest_Permissions::class, 'quick_edit_item_read'],
             'args'                => array(
                 'post_id' => array(
                     'required' => true,
