@@ -28,20 +28,13 @@ final class Fifu_Jetpack_Cdn_Service
     ];
 
     /**
-     * Cloudinary Fetch endpoint used for source hosts that WordPress.com
-     * cannot reliably fetch directly.
-     */
-    private const CLOUDINARY_FETCH_URL_PREFIX = 'https://res.cloudinary.com/glide/image/fetch/';
-
-    /**
-     * Source hosts that must be fetched through Cloudinary before being
-     * passed to the direct WordPress.com image CDN.
+     * Source hosts routed through the FIFU public CDN.
      *
-     * Matching must support the exact host and true subdomains only.
+     * Matches exact hosts and true subdomains.
      *
      * @var string[]
      */
-    private const CLOUDINARY_FETCH_HOSTS = [
+    private const PROXY_HOSTS = [
         'bp.blogspot.com',
     ];
 
@@ -129,15 +122,7 @@ final class Fifu_Jetpack_Cdn_Service
         return false;
     }
 
-    private static function is_proxy_source(string $url): bool
-    {
-        foreach (self::PROXY_URL_PREFIXES as $prefix) {
-            if (strpos($url, $prefix) === 0) return true;
-        }
-        return false;
-    }
-
-    private static function is_cloudinary_fetch_source(string $url): bool
+    private static function is_proxy_host(string $url): bool
     {
         $host = wp_parse_url($url, PHP_URL_HOST);
 
@@ -147,9 +132,7 @@ final class Fifu_Jetpack_Cdn_Service
 
         $host = strtolower($host);
 
-        foreach (self::CLOUDINARY_FETCH_HOSTS as $domain) {
-            $domain = strtolower($domain);
-
+        foreach (self::PROXY_HOSTS as $domain) {
             if ($host === $domain || str_ends_with($host, '.' . $domain)) {
                 return true;
             }
@@ -158,13 +141,19 @@ final class Fifu_Jetpack_Cdn_Service
         return false;
     }
 
-    private static function build_cloudinary_fetch_url(string $url): string
+    private static function is_proxy_source(string $url): bool
     {
-        if (str_starts_with($url, '//')) {
-            $url = 'https:' . $url;
+        if (self::is_proxy_host($url)) {
+            return true;
         }
 
-        return self::CLOUDINARY_FETCH_URL_PREFIX . rawurlencode($url);
+        foreach (self::PROXY_URL_PREFIXES as $prefix) {
+            if (strpos($url, $prefix) === 0) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static function is_legacy_screenshot_source(string $url): bool
@@ -374,14 +363,24 @@ final class Fifu_Jetpack_Cdn_Service
 
         $attachment_id = self::normalize_attachment_id($att_id);
 
-        if (self::is_cloudinary_fetch_source($url)) {
-            $url = self::build_cloudinary_fetch_url($url);
-        }
-
         if (self::is_proxy_source($url)) {
+            if (str_starts_with($url, '//')) {
+                $url = 'https:' . $url;
+            }
+
             $arguments = '';
-            if ($args) $arguments = is_array($args) ? add_query_arg($args, '?') : $args;
-            return Fifu_Pubcdn_Url_Service::get_image_url($attachment_id, $url, $arguments);
+
+            if ($args) {
+                $arguments = is_array($args)
+                    ? add_query_arg($args, '?')
+                    : $args;
+            }
+
+            return Fifu_Pubcdn_Url_Service::get_image_url(
+                $attachment_id,
+                $url,
+                $arguments
+            );
         }
 
         return self::build_direct_photon_url($url, $args);

@@ -4,7 +4,7 @@ Donate link: https://www.paypal.com/donate/?hosted_button_id=KY7MRYTANZN9A
 Tags: featured image, image url, external image, remote image, product image
 Requires at least: 5.6
 Tested up to: 7.2
-Stable tag: 6.1.7
+Stable tag: 6.1.8
 Requires PHP: 8.1
 WC requires at least: 4.0
 WC tested up to: 11.3.0
@@ -323,6 +323,11 @@ No. Featured videos, featured audio, featured sliders, and remote media gallerie
 
 == Changelog ==
 
+= 6.1.8 =
+* Fix: Posts created by another plugin during an editor save, including TaxoPress logs, no longer inherit the edited post's featured image.
+* Performance: Sped up checks for remote images still in use during attachment cleanup on large sites.
+* Compatibility: Optimized Images now serves Blogspot images hosted on bp.blogspot.com and its subdomains through the FIFU CDN, including resized images.
+
 = 6.1.7 =
 * New: Added an option to manually scan for broken links.
 * Fix: Addressed security issues reported by Wordfence and kta1kri.
@@ -386,27 +391,10 @@ No. Featured videos, featured audio, featured sliders, and remote media gallerie
 * Fix: Eliminated repeated FIFU attachment-author database queries to improve performance.
 * Compatibility: Added support for WordPress 7.1.2 and WooCommerce 11.1.2.
 
-= 6.0.8 =
-* Fix: Security issue reported by the Patchstack team.
-
-= 6.0.7 =
-* Fix: Database updates can now retry after a failed update.
-
-= 6.0.6 =
-* Enhancement: Manual metadata generation and cleanup now use a faster browser-driven workflow.
-* Fix: Improved the Clear Metadata tool with more reliable processing and progress reporting.
-* Performance: Improved compatibility with FacetWP to avoid unnecessary image processing.
-* Fix: Remote product images are now handled correctly when duplicating WooCommerce products.
-* Fix: Improved compatibility with themes and plugins that provide WordPress object IDs as numeric strings.
-* Fix: Signed CDN image URLs now work correctly with Unicode characters.
-* Fix: Improved compatibility with block-based editors by preventing conflicting WordPress editor scripts from being loaded.
-* Fix: Improved WoodMart compatibility by preventing remote FIFU images from being processed as local thumbnails.
-
-= 6.0.5 =
-* Fix: Featured images are now synchronized correctly with third-party plugins that process posts immediately after they are saved.
-* Fix: WooCommerce product featured images no longer disappear after changing a product permalink.
-
 == Upgrade Notice ==
+
+= 6.1.8 =
+* Prevents unwanted featured images on TaxoPress logs and other posts created during editing, and speeds up remote image cleanup checks on large sites.
 
 = 6.1.7 =
 * Important security fixes, improved Broken Link Checker controls, more reliable multilingual featured image synchronization, and safer remote image management.

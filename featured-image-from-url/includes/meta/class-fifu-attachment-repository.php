@@ -517,7 +517,7 @@ class Fifu_Attachment_Repository {
          */
         $sql = "
             SELECT pm.post_id, pm.meta_key, pm.meta_value
-            FROM {$this->postmeta_table} pm
+            FROM {$this->postmeta_table} pm FORCE INDEX (PRIMARY)
             WHERE pm.meta_id > %d
         ";
 

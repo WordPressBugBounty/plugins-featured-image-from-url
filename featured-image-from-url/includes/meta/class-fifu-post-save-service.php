@@ -12,6 +12,14 @@ final class Fifu_Post_Save_Service
     /** @var array<int,true> */
     private static array $explicitFeaturedImageChanges = [];
 
+    private static function request_targets_post(int $postId, array $request): bool
+    {
+        // Integrations can omit post_ID. A submitted editor target applies only to that post.
+        return !array_key_exists('post_ID', $request)
+            || $request['post_ID'] === $postId
+            || $request['post_ID'] === (string) $postId;
+    }
+
     private static function has_non_empty_media_url($value): bool
     {
         if ($value === null || $value === false || is_array($value)) {
@@ -84,6 +92,10 @@ final class Fifu_Post_Save_Service
         array $request,
         bool $ignore = false
     ): void {
+        if (!self::request_targets_post($postId, $request)) {
+            return;
+        }
+
         $thrownException = null;
 
         try {
@@ -453,8 +465,12 @@ final class Fifu_Post_Save_Service
             return;
         }
 
+        if (empty($_POST) || !self::request_targets_post($postId, $_POST)) {
+            return;
+        }
+
         $post_type = get_post_type($postId);
-        if (!$_POST || $post_type == 'nav_menu_item' || $post_type == 'revision') {
+        if ($post_type == 'nav_menu_item' || $post_type == 'revision') {
             return;
         }
 
