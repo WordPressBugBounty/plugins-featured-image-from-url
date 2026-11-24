@@ -25,8 +25,8 @@ class Fifu_Post_Social_Tags {
         if ($post_id <= 0) {
             return;
         }
-        $title = str_replace("'", "&#39;", strip_tags(get_the_title($post_id)));
-        $description = str_replace("'", "&#39;", wp_strip_all_tags(get_post_field('post_excerpt', $post_id)));
+        $title = strip_tags(get_the_title($post_id));
+        $description = wp_strip_all_tags(get_post_field('post_excerpt', $post_id));
 
         $arr = self::fifu_get_post_image_urls_db2_first((int) $post_id);
 

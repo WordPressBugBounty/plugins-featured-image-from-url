@@ -17,7 +17,7 @@ class Fifu_Content_Image_Cdn_Optimizer {
             return $content;
         }
 
-        if (Fifu_Options_Utils::is_off('fifu_cdn_content') || empty($content)) {
+        if (!Fifu_Options_Utils::is_on('fifu_cdn_content') || empty($content)) {
             return $content;
         }
 
@@ -32,50 +32,24 @@ class Fifu_Content_Image_Cdn_Optimizer {
 
         $post_id = $post->ID ?? 0;
 
-        $srcType = 'src';
-        $imgList = array();
-        preg_match_all('/<img[^>]*>/', $content, $imgList);
-
-        foreach (($imgList[0] ?? []) as $imgItem) {
-            $srcPattern = '/(?<![\w:-])' . $srcType . '\s*=\s*([\'"])(.*?)\1/i';
-            if (!preg_match($srcPattern, $imgItem, $src)) {
-                continue;
-            }
-
-            $url = isset($src[2]) ? Fifu_Html_Attribute_Utils::normalize($src[2]) : '';
-
-            if (!$url || Fifu_Jetpack_Cdn_Service::is_blocked_source($url) || strpos($url, 'data:image') === 0) {
-                continue;
+        $content = Fifu_Media_Tag_Processor::filter_images($content, static function ($image, $url) use ($post_id) {
+            if (Fifu_Jetpack_Cdn_Service::is_blocked_source($url) || stripos($url, 'data:image') === 0) {
+                return $image;
             }
 
             $new_url = Fifu_Jetpack_Cdn_Service::build_photon_url($url, null, get_post_thumbnail_id($post_id));
+            $tag = new WP_HTML_Tag_Processor($image);
+            $tag->next_tag('IMG');
+            $tag->set_attribute('fifu-data-src', $new_url);
+            $tag->set_attribute('fifu-data-srcset', Fifu_Jetpack_Cdn_Service::build_srcset($new_url));
+            $tag->set_attribute('fifu-data-sizes', 'auto');
+            $tag->set_attribute('fifu-lazy', '1');
+            $tag->remove_attribute('src');
 
-            $decodedImgItem = html_entity_decode($imgItem);
-            $newImgItem = preg_replace_callback(
-                $srcPattern,
-                static function (array $matches) use ($new_url): string {
-                    $quote = $matches[1] ?? '"';
-                    return 'fifu-data-src=' . $quote . $new_url . $quote;
-                },
-                $decodedImgItem,
-                1
-            );
+            // Core URL escaping can reject data URIs. Insert only this fixed placeholder after the parsed IMG name.
+            return substr_replace($tag->get_updated_html(), ' src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=="', 4, 0);
+        });
 
-            if ($newImgItem === null) {
-                continue;
-            }
-
-            $srcset = Fifu_Jetpack_Cdn_Service::build_srcset($new_url);
-
-            $newImgItem = str_replace('<img ', '<img fifu-lazy="1" fifu-data-sizes="auto" fifu-data-srcset="' . $srcset . '" ', $newImgItem);
-            $newImgItem = str_replace('<img ', '<img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" ', $newImgItem);
-
-            $content = str_replace($imgItem, $newImgItem, $content);
-        }
-
-        $pattern = '/<source\\b[^>]*>(.*?)<\\/source>|<source\\b[^>]*\\/?>/i';
-        $content = preg_replace($pattern, '', $content);
-
-        return $content;
+        return Fifu_Media_Tag_Processor::remove_picture_sources($content);
     }
 }

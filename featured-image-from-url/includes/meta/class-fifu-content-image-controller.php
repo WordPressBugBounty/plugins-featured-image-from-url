@@ -72,43 +72,7 @@ class Fifu_Content_Image_Controller {
             return $content;
         }
 
-        $pattern = '/<img\b[^>]*\bsrc\s*=\s*(["\'])(.*?)\1[^>]*>/i';
-
-        if ( ! preg_match_all( $pattern, $content, $matches ) ) {
-            return $content;
-        }
-
-        foreach ( $matches[0] as $index => $image_html ) {
-            $image_url = $matches[2][ $index ] ?? '';
-
-            if ( self::urls_match( $image_url, $attachment_url ) ) {
-                $position = strpos( $content, $image_html );
-
-                if ( false !== $position ) {
-                    return substr_replace(
-                        $content,
-                        '',
-                        $position,
-                        strlen( $image_html )
-                    );
-                }
-            }
-        }
-
-        return $content;
-    }
-
-    /**
-     * Compares URLs after trimming and HTML entity decoding.
-     *
-     * @param string|null $left Left URL.
-     * @param string|null $right Right URL.
-     * @return bool
-     */
-    private static function urls_match( ?string $left, ?string $right ): bool {
-        $left  = trim( html_entity_decode( (string) $left, ENT_QUOTES | ENT_HTML5 ) );
-        $right = trim( html_entity_decode( (string) $right, ENT_QUOTES | ENT_HTML5 ) );
-
-        return '' !== $left && '' !== $right && $left === $right;
+        $target = trim( html_entity_decode( $attachment_url, ENT_QUOTES | ENT_HTML5 ) );
+        return Fifu_Media_Tag_Processor::remove_first_image_with_src( $content, $target );
     }
 }

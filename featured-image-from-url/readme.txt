@@ -2,12 +2,12 @@
 Contributors: marceljm
 Donate link: https://www.paypal.com/donate/?hosted_button_id=KY7MRYTANZN9A
 Tags: featured image, image url, external image, remote image, product image
-Requires at least: 5.6
+Requires at least: 6.2
 Tested up to: 7.2
-Stable tag: 6.1.8
+Stable tag: 6.1.9
 Requires PHP: 8.1
 WC requires at least: 4.0
-WC tested up to: 11.3.0
+WC tested up to: 11.3.1
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -323,6 +323,12 @@ No. Featured videos, featured audio, featured sliders, and remote media gallerie
 
 == Changelog ==
 
+= 6.1.9 =
+* Fix: Fixed a security issue when displaying images on the site and in admin previews.
+* Fix: Featured images no longer disappear after pasting an image URL in the post editor.
+* Compatibility: FIFU now requires WordPress 6.2 or later.
+* Compatibility: Declared compatibility with WooCommerce 11.3.1.
+
 = 6.1.8 =
 * Fix: Posts created by another plugin during an editor save, including TaxoPress logs, no longer inherit the edited post's featured image.
 * Performance: Sped up checks for remote images still in use during attachment cleanup on large sites.
@@ -392,6 +398,9 @@ No. Featured videos, featured audio, featured sliders, and remote media gallerie
 * Compatibility: Added support for WordPress 7.1.2 and WooCommerce 11.1.2.
 
 == Upgrade Notice ==
+
+= 6.1.9 =
+* This security update also fixes disappearing featured images in the post editor. Requires WordPress 6.2 or later.
 
 = 6.1.8 =
 * Prevents unwanted featured images on TaxoPress logs and other posts created during editing, and speeds up remote image cleanup checks on large sites.

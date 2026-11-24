@@ -56,21 +56,33 @@ function fifu_get_unsplash_urls(keywords, page) {
     });
 }
 
-function fifu_handle_image_error(imageElement) {
-    imageElement.parentNode.remove();
+function fifu_search_image_url(value) {
+    if (typeof value !== 'string') {
+        return null;
+    }
+    try {
+        const url = new URL(value);
+        return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : null;
+    } catch {
+        return null;
+    }
 }
 
 function fifu_append_lightbox_images(urls) {
+    const $masonry = jQuery('div.masonry');
     urls.forEach(function (item) {
-        if (!item || !item.thumbnail || !item.url) {
+        const thumbnail = fifu_search_image_url(item && item.thumbnail);
+        const original = fifu_search_image_url(item && item.url);
+        if (!thumbnail || !original) {
             return;
         }
 
-        jQuery('div.masonry').append(
-            '<div class="mItem" style="max-width:400px;object-fit:content">' +
-            '<img loading="lazy" src="' + item.thumbnail + '" original="' + item.url + '" style="width:100%" onerror="fifu_handle_image_error(this);">' +
-            '</div>'
-        );
+        const $item = jQuery('<div class="mItem" style="max-width:400px;object-fit:content"></div>');
+        jQuery('<img loading="lazy" style="width:100%">')
+            .on('error', function () { $item.remove(); })
+            .attr({src: thumbnail, original: original})
+            .appendTo($item);
+        $masonry.append($item);
     });
 }
 
@@ -89,12 +101,9 @@ function fifu_start_lightbox(keywords, context) {
     fifu_register_lightbox_click_event(context);
 
     jQuery.fancybox.open('<div><div class="masonry"></div></div>');
-    jQuery('div.masonry').after(
-        '<center><div id="fifu-loading">' +
-        '<img loading="lazy" src="https://cdnjs.cloudflare.com/ajax/libs/jquery.lazyloadxt/1.1.0/loading.gif">' +
-        '<div>' + ((vars && vars.txt_loading) ? vars.txt_loading : '') + '</div>' +
-        '</div></center>'
-    );
+    const $loading = jQuery('<center><div id="fifu-loading"><img loading="lazy" src="https://cdnjs.cloudflare.com/ajax/libs/jquery.lazyloadxt/1.1.0/loading.gif"></div></center>');
+    jQuery('<div>').text((vars && vars.txt_loading) || '').appendTo($loading.find('#fifu-loading'));
+    jQuery('div.masonry').after($loading);
 
     const loadUnsplashPage = function () {
         if (unsplashLoading || !unsplashHasMore) {

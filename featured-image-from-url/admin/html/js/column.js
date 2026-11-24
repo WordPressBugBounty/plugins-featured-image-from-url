@@ -684,7 +684,7 @@ function fifu_save_event() {
         is_ctgr = jQuery(this).attr('is-ctgr');
 
         image_url = jQuery("#fifu-quick-input-url")[0].value;
-        const image_alt = String(jQuery('#fifu-quick-image-alt').val() || '').trim();
+        const image_alt = image_url ? String(jQuery('#fifu-quick-image-alt').val() || '').trim() : '';
         if (image_url && !fifu_is_quick_direct_image_url(image_url)) {
             return;
         }

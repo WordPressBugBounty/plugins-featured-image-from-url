@@ -210,104 +210,32 @@ class Fifu_Local_Media_Renderer {
             return $buffer;
         }
 
-        $srcType = 'src';
-        $imgList = array();
-        preg_match_all( '/<img[^>]*>/', $buffer, $imgList );
-
-        foreach ( ( $imgList[0] ?? [] ) as $imgItem ) {
-            preg_match( '/(' . $srcType . ')([^\\\'"]*[\\\'"]){2}/', $imgItem, $src );
-            if ( ! $src ) {
-                continue;
-            }
-            $del = substr( $src[0] ?? '', -1 );
-            $url = Fifu_Html_Attribute_Utils::normalize( explode( $del, $src[0] ?? '' )[1] ?? '' );
-
-            $url = self::get_main_url( $url );
-            if ( ! $url ) {
-                continue;
-            }
-
-            if ( isset( $FIFU_SESSION[ $url ] ) ) {
-                $data = $FIFU_SESSION[ $url ];
-            } else {
-                continue;
-            }
-
-            if ( strpos( $imgItem, 'fifulocal-replaced' ) !== false ) {
-                continue;
-            }
-
-            if ( ! ( $data['local'] ?? false ) ) {
-                continue;
-            }
-
-            $post_id = $data['post_id'] ?? null;
-            $att_id = $data['att_id'] ?? null;
-            $featured = $data['featured'] ?? null;
-            $is_category = $data['category'] ?? false;
-
-            if ( $featured ) {
-                $newImgItem = str_replace( '<img ', '<img fifulocal-featured="' . $featured . '" ', $imgItem );
-
-                if ( $is_category ) {
-                    $newImgItem = str_replace( '<img ', '<img fifu-category="1" ', $newImgItem );
-                }
-
-                if ( get_post_type( $post_id ) == 'product' ) {
-                    $newImgItem = str_replace( '<img ', '<img product-id="' . $post_id . '" ', $newImgItem );
-                } else {
-                    $newImgItem = str_replace( '<img ', '<img post-id="' . $post_id . '" ', $newImgItem );
-                }
-
-                $buffer = str_replace( $imgItem, Fifu_Featured_Image_Filter::filter_post_thumbnail_html( $newImgItem, $post_id, null, null, null ), $buffer );
-            }
+        if ( empty( $FIFU_SESSION ) ) {
+            return $buffer;
         }
 
-        $imgList = array();
-        preg_match_all( '/<[^>]*background-image[^>]*>/', $buffer, $imgList );
-        foreach ( ( $imgList[0] ?? [] ) as $imgItem ) {
-            if ( strpos( $imgItem, 'style=' ) === false || strpos( $imgItem, 'url(' ) === false ) {
-                continue;
+        $buffer = Fifu_Media_Tag_Processor::filter_images( $buffer, static function ( $html, $src ) use ( &$FIFU_SESSION ) {
+            $data = $FIFU_SESSION[ self::get_main_url( $src ) ] ?? null;
+            if ( empty( $data['local'] ) || empty( $data['featured'] ) || strpos( $html, 'fifulocal-replaced' ) !== false ) {
+                return $html;
             }
 
-            $mainDelimiter = substr( explode( 'style=', str_replace( '\\', '', $imgItem ) )[1] ?? '', 0, 1 );
-            $subDelimiter = substr( explode( 'url(', str_replace( '\\', '', $imgItem ) )[1] ?? '', 0, 1 );
-            if ( in_array( $subDelimiter, array( '"', "'", ' ' ) ) ) {
-                $url = preg_split( '/[\'" ]{1}\)/', preg_split( '/url\([\'" ]{1}/', $imgItem, -1 )[1] ?? '', -1 )[0] ?? '';
-            } else {
-                $url = preg_split( '/\)/', preg_split( '/url\(/', $imgItem, -1 )[1] ?? '', -1 )[0] ?? '';
-                $subDelimiter = '';
+            $post_id = (int) $data['post_id'];
+            $image = new WP_HTML_Tag_Processor( $html );
+            $image->next_tag( 'IMG' );
+            $image->set_attribute( 'fifulocal-featured', (string) $data['featured'] );
+            if ( ! empty( $data['category'] ) ) {
+                $image->set_attribute( 'fifu-category', '1' );
             }
+            $image->set_attribute( get_post_type( $post_id ) === 'product' ? 'product-id' : 'post-id', (string) $post_id );
 
-            $newImgItem = $imgItem;
+            return Fifu_Featured_Image_Filter::filter_post_thumbnail_html( $image->get_updated_html(), $post_id, null );
+        } );
 
-            $url = Fifu_Html_Attribute_Utils::normalize( $url );
-            $url = self::get_main_url( $url );
-            if ( ! $url ) {
-                continue;
-            }
-
-            if ( isset( $FIFU_SESSION[ $url ] ) ) {
-                $data = $FIFU_SESSION[ $url ];
-
-                if ( strpos( $imgItem, 'fifulocal-replaced' ) !== false ) {
-                    continue;
-                }
-
-                if ( ! ( $data['local'] ?? false ) ) {
-                    continue;
-                }
-
-                $post_id = $data['post_id'] ?? null;
-                $newImgItem = str_replace( '>', ' ' . 'post-id="' . $post_id . '">', $newImgItem );
-            }
-
-            if ( $newImgItem != $imgItem ) {
-                $buffer = str_replace( $imgItem, $newImgItem, $buffer );
-            }
-        }
-
-        return $buffer;
+        return Fifu_Media_Tag_Processor::filter_backgrounds( $buffer, static function ( $url ) use ( &$FIFU_SESSION ) {
+            $data = $FIFU_SESSION[ self::get_main_url( $url ) ] ?? null;
+            return ! empty( $data['local'] ) ? $data['post_id'] : null;
+        }, 'fifulocal-replaced' );
     }
 
     /**

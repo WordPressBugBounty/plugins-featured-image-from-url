@@ -603,8 +603,12 @@ class Fifu_Structured_Data_Renderer {
      * @return void
      */
     private static function output_payload( array $payload ): void {
+        $json = wp_json_encode( $payload, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG );
+        if ( false === $json ) {
+            return;
+        }
         echo "\n<!-- FIFU:jsonld:begin -->\n";
-        echo "<script type=\"application/ld+json\">" . wp_json_encode( $payload, JSON_UNESCAPED_SLASHES ) . "</script>\n";
+        echo "<script type=\"application/ld+json\">" . $json . "</script>\n";
         echo "<!-- FIFU:jsonld:end -->\n";
     }
 }

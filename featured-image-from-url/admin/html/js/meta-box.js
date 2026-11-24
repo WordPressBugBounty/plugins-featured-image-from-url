@@ -8,6 +8,7 @@ var fifu_dimension_load = {
     waitingSubmitter: null
 };
 var fifu_native_featured_image_removal_pending = false;
+var fifu_image_url_edit_version = 0;
 
 function fifu_begin_native_featured_image_sync() {
     if (
@@ -95,6 +96,7 @@ function fifu_clear_native_preview_submission_if_unchanged() {
 }
 
 function removeImage(fromUploadButton = false) {
+    fifu_image_url_edit_version++;
     jQuery("#fifu_table_alt").hide();
     jQuery("#fifu_image").hide();
     jQuery("#fifu_link").hide();
@@ -370,111 +372,56 @@ jQuery(document).ready(function () {
             lightboxWidth = Math.max(300, lightboxWidth);
             lightboxHeight = Math.max(200, lightboxHeight);
 
+            const $panel = jQuery('<div style="padding:20px;border-radius:8px;box-sizing:border-box;position:relative;overflow:hidden"></div>')
+                .css({width: lightboxWidth, height: lightboxHeight});
+            jQuery(this).attr('alt', '').css({
+                position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: 0.9
+            }).appendTo($panel);
+            const $textarea = createTextarea().attr('placeholder', fifuMetaBoxVars.alt_text_label).css({
+                position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)',
+                width: '90%', height: '20%'
+            }).appendTo($panel);
+
             jQuery.fancybox.open({
-                src: `
-                <div style="
-                    width:${lightboxWidth}px;
-                    height:${lightboxHeight}px;
-                    padding:20px;
-                    background: linear-gradient(rgba(255,255,255,0.1), rgba(255,255,255,0.1)), url('${adjustedUrl}') no-repeat center center;
-                    background-size: cover;
-                    border-radius: 8px;
-                    box-sizing: border-box;
-                    position: relative;
-                ">
-                    <textarea id="fifu-alt-textarea" placeholder="${fifuMetaBoxVars.alt_text_label}" style="
-                        position: absolute;
-                        top: 50%;
-                        left: 50%;
-                        transform: translate(-50%, -50%);
-                        width: 90%;
-                        height: 20%;
-                        border-radius:4px;
-                        padding:8px;
-                        font-size:15px;
-                        background: rgba(255,255,255,0.85);
-                        border: 1px solid #ccc;
-                        resize: none;
-                        box-sizing: border-box;
-                    ">${currentAlt}</textarea>
-                </div>
-            `,
+                src: $panel,
                 type: 'html',
                 opts: {
-                    width: lightboxWidth + 40, // Add some margin
+                    width: lightboxWidth + 40,
                     height: lightboxHeight + 40,
                     autoFocus: false,
                     touch: false,
                     smallBtn: false,
                     baseClass: 'fancybox-custom-backdrop',
-                    afterShow: function () {
-                        // Focus on textarea and select all text
-                        jQuery('#fifu-alt-textarea').focus();
-                    },
-                    beforeClose: function () {
-                        // Copy textarea value to input field when closing
-                        var newAlt = jQuery('#fifu-alt-textarea').val();
-                        jQuery('#fifu_input_alt').val(newAlt);
-                    }
+                    afterShow: function () { $textarea.focus(); },
+                    beforeClose: function () { jQuery('#fifu_input_alt').val($textarea.val()); }
                 }
             });
-
-            setTimeout(function () {
-                jQuery('#fifu-alt-ok-btn').on('click', function () {
-                    var newAlt = jQuery('#fifu-alt-textarea').val();
-                    jQuery('#fifu_input_alt').val(newAlt);
-                    jQuery.fancybox.close();
-                });
-            }, 500);
         };
 
         tempImg.onerror = function () {
-            // Fallback to original fixed size if image fails to load
-            jQuery.fancybox.open({
-                src: `
-                <div style="
-                    width:400px;
-                    height:300px;
-                    padding:20px;
-                    background: url('${adjustedUrl}') no-repeat center center;
-                    background-size: cover;
-                    border-radius: 8px;
-                    box-sizing: border-box;
-                ">
-                    <h3 style="background:rgba(255,255,255,0.9);padding:8px 12px;border-radius:4px;margin:0 0 15px 0;">Edit Alt Text</h3>
-                    <textarea id="fifu-alt-textarea" style="
-                        width:calc(100% - 16px);
-                        height:calc(100% - 100px);
-                        border-radius:4px;
-                        padding:8px;
-                        font-size:15px;
-                        background: rgba(255,255,255,0.85);
-                        border: 1px solid #ccc;
-                        resize: none;
-                        box-sizing: border-box;
-                    ">${currentAlt}</textarea>
-                    <div style="margin-top:15px;">
-                        <button id="fifu-alt-ok-btn" class="button">OK</button>
-                    </div>
-                </div>
-            `,
-                type: 'html',
-                opts: {
-                    afterShow: function () {
-                        // Focus on textarea and select all text
-                        jQuery('#fifu-alt-textarea').focus().select();
-                    }
-                }
-            });
-
-            setTimeout(function () {
-                jQuery('#fifu-alt-ok-btn').on('click', function () {
-                    var newAlt = jQuery('#fifu-alt-textarea').val();
-                    jQuery('#fifu_input_alt').val(newAlt);
+            const $panel = jQuery('<div style="width:400px;height:300px;padding:20px;border-radius:8px;box-sizing:border-box"></div>');
+            $panel.append('<h3 style="padding:8px 12px;margin:0 0 15px">Edit Alt Text</h3>');
+            const $textarea = createTextarea().css({
+                width: 'calc(100% - 16px)', height: 'calc(100% - 100px)'
+            }).appendTo($panel);
+            jQuery('<button type="button" id="fifu-alt-ok-btn" class="button" style="display:block;margin-top:15px">OK</button>')
+                .on('click', function () {
+                    jQuery('#fifu_input_alt').val($textarea.val());
                     jQuery.fancybox.close();
-                });
-            }, 500);
+                }).appendTo($panel);
+            jQuery.fancybox.open({
+                src: $panel,
+                type: 'html',
+                opts: {afterShow: function () { $textarea.focus().select(); }}
+            });
         };
+
+        function createTextarea() {
+            return jQuery('<textarea id="fifu-alt-textarea"></textarea>').val(currentAlt).css({
+                borderRadius: 4, padding: 8, fontSize: 15, background: 'rgba(255,255,255,0.85)',
+                border: '1px solid #ccc', resize: 'none', boxSizing: 'border-box'
+            });
+        }
 
         tempImg.src = adjustedUrl;
     });
@@ -584,7 +531,9 @@ function fifu_open_lightbox() {
             url = fifu_get_native_preview_state().url;
         }
         let adjustedUrl = fifu_cdn_adjust(url);
-        jQuery.fancybox.open('<img loading="lazy" src="' + adjustedUrl + '" style="max-width:900px;width:100%;max-height:600px">');
+        const $preview = jQuery('<img loading="lazy" style="max-width:900px;width:100%;max-height:600px">')
+            .attr('src', adjustedUrl);
+        jQuery.fancybox.open({src: $preview, type: 'html'});
     });
 
     jQuery("#fifu_image").on('keydown', function (evt) {
@@ -600,6 +549,7 @@ function fifu_open_lightbox() {
 
 function fifu_type_url() {
     jQuery("#fifu_input_url").on('input', function (evt) {
+        fifu_image_url_edit_version++;
         evt.stopImmediatePropagation();
         var preview = fifu_get_native_preview_state();
         if (preview.url && (jQuery(this).val() || '').trim() !== preview.url) {
@@ -942,8 +892,15 @@ function showImageFallback() {
             return;
 
         let wasSaving = false;
+        let wasAutosaving = false;
+        let latestManualSave;
 
-        async function refreshSavedPostEntity(editorSelect) {
+        function currentPostId(editorSelect) {
+            return (editorSelect.getCurrentPostId && editorSelect.getCurrentPostId())
+                    || (typeof fifuMetaBoxVars !== 'undefined' && fifuMetaBoxVars.get_the_ID);
+        }
+
+        async function refreshSavedPostEntity(editorSelect, save) {
             try {
                 if (
                     !editorSelect ||
@@ -1036,6 +993,7 @@ function showImageFallback() {
                 }
 
                 if (
+                    save !== latestManualSave ||
                     !freshRecord ||
                     typeof freshRecord !== 'object' ||
                     Number(freshRecord.id) !== postId
@@ -1073,12 +1031,20 @@ function showImageFallback() {
             } catch (e) {
                 return;
             } finally {
-                fifu_clear_native_featured_image_sync();
+                if (save === latestManualSave)
+                    fifu_clear_native_featured_image_sync();
             }
         }
 
-        function fetchAndApplyFifuUrl(postId) {
-            if (!postId)
+        function fetchAndApplyFifuUrl(save) {
+            const postId = save.postId;
+            const $input = jQuery('#fifu_input_url');
+            // Programmatic changes can bypass input events. Re-pasting the same URL
+            // can also leave the value unchanged despite a new edit.
+            function fieldStillMatchesSave() {
+                return save.urlVersion === fifu_image_url_edit_version && $input.val() === save.url;
+            }
+            if (!postId || !$input.length || !fieldStillMatchesSave())
                 return;
 
             // Use the plugin REST endpoint that returns the current main URL
@@ -1100,7 +1066,9 @@ function showImageFallback() {
                     return res.json();
                 return res.text();
             }).then(function (value) {
-                if (value == null)
+                if (value == null || save !== latestManualSave ||
+                        currentPostId(wp.data.select('core/editor')) !== postId ||
+                        !fieldStillMatchesSave())
                     return;
 
                 var newUrl = '';
@@ -1109,11 +1077,6 @@ function showImageFallback() {
                 } else if (value && typeof value === 'object') {
                     newUrl = value.url || '';
                 }
-
-                // Original logic to update the image field
-                var $input = jQuery('#fifu_input_url');
-                if (!$input.length)
-                    return;
 
                 const current = ($input.val() || '').trim();
                 if (current === newUrl)
@@ -1137,53 +1100,35 @@ function showImageFallback() {
                     return;
 
                 const isSaving = !!sel.isSavingPost();
-                const isAutosaving = !!(sel.isAutosavingPost && sel.isAutosavingPost());
-                const didSucceed = sel.didPostSaveRequestSucceed ? !!sel.didPostSaveRequestSucceed() : true;
-
-                if (
-                        !wasSaving &&
-                        isSaving &&
-                        fifu_native_featured_image_removal_pending
-                        ) {
-                    fifu_begin_native_featured_image_sync();
-                }
-
-                if (
-                        wasSaving &&
-                        !isSaving &&
-                        !didSucceed
-                        ) {
-                    fifu_clear_native_featured_image_sync();
-                }
-
-                // Detect transition: saving -> not saving, success, and not autosave
-                if (
-                        wasSaving &&
-                        !isSaving &&
-                        didSucceed &&
-                        !isAutosaving
-                        ) {
-                    /*
-                     * FIFU's server-side/meta-box lifecycle can finish with
-                     * a different featured_media value than the one cached
-                     * from Gutenberg's primary save response.
-                     *
-                     * Refresh the persisted core entity independently from
-                     * FIFU URL hydration.
-                     */
-                    refreshSavedPostEntity(sel);
-
-                    const postId =
-                            (sel.getCurrentPostId &&
-                                    sel.getCurrentPostId()) ||
-                            (fifuMetaBoxVars &&
-                                    fifuMetaBoxVars.get_the_ID) ||
-                            null;
-
-                    fetchAndApplyFifuUrl(postId);
-                }
-
+                if (isSaving === wasSaving)
+                    return;
                 wasSaving = isSaving;
+
+                if (isSaving) {
+                    // WordPress exposes the autosave flag only while saving.
+                    wasAutosaving = !!(sel.isAutosavingPost && sel.isAutosavingPost());
+                    if (!wasAutosaving) {
+                        latestManualSave = {
+                            postId: currentPostId(sel),
+                            url: jQuery('#fifu_input_url').val(),
+                            urlVersion: fifu_image_url_edit_version
+                        };
+                        if (fifu_native_featured_image_removal_pending)
+                            fifu_begin_native_featured_image_sync();
+                    }
+                    return;
+                }
+
+                if (wasAutosaving)
+                    return;
+                if ((sel.didPostSaveRequestSucceed && !sel.didPostSaveRequestSucceed()) ||
+                        currentPostId(sel) !== latestManualSave.postId) {
+                    fifu_clear_native_featured_image_sync();
+                    return;
+                }
+
+                refreshSavedPostEntity(sel, latestManualSave);
+                fetchAndApplyFifuUrl(latestManualSave);
             } catch (e) {
                 // no-op
             }
