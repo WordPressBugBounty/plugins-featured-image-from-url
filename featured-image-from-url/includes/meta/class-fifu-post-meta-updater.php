@@ -36,7 +36,6 @@ class FIFU_Post_Meta_Updater {
     private const REMOVED_PHASE_FOUR_META_KEYS = [
         'fifu_video_url',
         'fifu_custom_video_url',
-        'fifu_redirection_url',
         'fifu_list_video_url',
         'fifu_ctgr_video_url',
     ];
@@ -385,6 +384,7 @@ class FIFU_Post_Meta_Updater {
         return in_array($field, [
             'fifu_image_url',
             'fifu_image_alt',
+            'fifu_redirection_url',
             'fifu_metadatapost_sent',
         ], true);
     }
@@ -406,7 +406,7 @@ class FIFU_Post_Meta_Updater {
             && !$this->is_db2_featured_image_post_meta_confirmed($post_id, $field, $value, $is_delete)) {
             return;
         }
-        if ($field === 'fifu_image_url' || $field === 'fifu_image_alt') {
+        if ($field === 'fifu_image_url' || $field === 'fifu_image_alt' || $field === 'fifu_redirection_url') {
             $this->delete_legacy_postmeta_raw($post_id, $field);
         }
     }

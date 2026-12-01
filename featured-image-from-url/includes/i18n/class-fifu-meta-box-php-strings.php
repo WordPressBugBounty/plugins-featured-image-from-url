@@ -53,6 +53,9 @@ class Fifu_Meta_Box_Php_Strings {
         $fifu['title']['post']['image'] = function () {
             return __("Featured image", FIFU_SLUG);
         };
+        $fifu['title']['post']['redirection'] = function () {
+            return __("Page redirection", FIFU_SLUG);
+        };
         $fifu['title']['video'] = function () {
             return __("Featured video", FIFU_SLUG);
         };

@@ -21,7 +21,7 @@
         </table>
 
         <div id="fifu_image" role="group" tabindex="0" aria-label="<?php echo esc_attr($fifu['common']['preview_featured_image']()); ?>"
-             style="<?php echo $show_image . $height; ?>background-image:url('<?php echo esc_url($display_url ?? $url ?? ''); ?>');">
+             style="<?php echo $show_image . $height; ?>background-image:url('<?php echo esc_url(Fifu_Admin_Drive_Preview::get_url((string) ($display_url ?? $url ?? ''))); ?>');">
             <button id="fifu_link" class="fifu-featured-media-remove" type="button" onclick="removeImage(false);" style="<?php echo $show_link ?>" aria-label="<?php echo esc_attr($fifu['image']['remove_featured_image']()); ?>" title="<?php echo esc_attr($fifu['image']['remove_featured_image']()); ?>">
                 <span class="dashicons dashicons-no-alt" aria-hidden="true"></span>
             </button>
@@ -39,6 +39,9 @@
                                placeholder="<?php $fifu['image']['keywords']() ?>"
                                value="<?php echo esc_attr($display_input_url ?? $url ?? ''); ?>" />
                     </div>
+                    <?php if (!empty($show_redirection)) : ?>
+                        <?php Fifu_Admin_Meta_Box_Renderer::render_redirection_box($post); ?>
+                    <?php endif; ?>
                 </td>
             </tr>
         </table>

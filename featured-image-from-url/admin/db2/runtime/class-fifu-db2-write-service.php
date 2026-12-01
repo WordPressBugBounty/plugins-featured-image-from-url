@@ -49,6 +49,17 @@ class Fifu_Db2_Write_Service
         );
     }
 
+    public function save_post_redirect(int $post_id, string $url): bool
+    {
+        return $this->ensure_runtime_schema_ready()
+            && $this->manager->savePostUrl($post_id, 'redirect', 0, $url);
+    }
+
+    public function delete_post_redirect(int $post_id): int
+    {
+        return $this->manager->deletePostMappings($post_id, 'redirect', 0);
+    }
+
     public function save_term_image(
         int $term_id,
         string $url,

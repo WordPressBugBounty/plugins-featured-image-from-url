@@ -4,6 +4,8 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+require_once dirname(__DIR__) . '/class-fifu-admin-drive-preview.php';
+
 class Fifu_Admin_Meta_Box_Manager {
 
     public static function get_current_editor_post_id(): int {
@@ -59,7 +61,6 @@ class Fifu_Admin_Meta_Box_Manager {
             return;
         }
 
-        $fifu = Fifu_Meta_Box_Php_Strings::get_strings();
         $post_types = Fifu_Post_Type_Utils::get_post_types();
 
         foreach ($post_types as $post_type) {
@@ -177,12 +178,7 @@ class Fifu_Admin_Meta_Box_Manager {
         wp_enqueue_script('fancy-box-js', 'https://cdnjs.cloudflare.com/ajax/libs/fancybox/3.5.7/jquery.fancybox.min.js');
 
         wp_enqueue_script('fifu-rest-route-js', plugins_url('/admin/html/js/rest-route.js', FIFU_PLUGIN_FILE), array('jquery'), Fifu_Plugin_Info::get_enqueue_version());
-        wp_enqueue_script(
-            'fifu-shared-js',
-            plugins_url('/admin/html/js/fifu-shared.js', FIFU_PLUGIN_FILE),
-            array(),
-            Fifu_Plugin_Info::get_enqueue_version()
-        );
+        Fifu_Admin_Drive_Preview::enqueue_assets();
         $screen = function_exists('get_current_screen') ? get_current_screen() : null;
         $is_post_block_editor = Fifu_Wp_Context::is_gutenberg_screen()
             && $screen

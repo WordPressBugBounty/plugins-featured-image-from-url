@@ -21,6 +21,7 @@ class Fifu_Settings_Manager {
      */
     private const MENU_SETTINGS = [
         'fifu_block',
+        'fifu_redirection',
         'fifu_skip',
         'fifu_html_cpt',
         'fifu_square_mobile',
@@ -116,9 +117,8 @@ class Fifu_Settings_Manager {
         'fifu_video_controls',
     ];
 
-    private const OBSOLETE_FREE_POPUP_REDIRECTION_OPTIONS = [
+    private const OBSOLETE_FREE_POPUP_OPTIONS = [
         'fifu_popup',
-        'fifu_redirection',
     ];
 
     private const OBSOLETE_FREE_OTFCDN_OPTIONS = [
@@ -259,6 +259,10 @@ class Fifu_Settings_Manager {
      * @return array<string,mixed> Structured data returned by the legacy update handler.
      */
     public static function update_from_request(): array {
+        if ( self::is_valid_nonce( 'nonce_fifu_form_redirection' ) ) {
+            self::update_single_option( 'fifu_input_redirection', 'fifu_redirection' );
+        }
+
         if ( self::is_valid_nonce( 'nonce_fifu_form_block' ) ) {
             self::update_single_option( 'fifu_input_block', 'fifu_block' );
         }
@@ -431,6 +435,7 @@ class Fifu_Settings_Manager {
 
         $arr_boolean = array(
             'fifu_block',
+            'fifu_redirection',
             'fifu_cdn_content',
             'fifu_data_clean',
             'fifu_enable_default_url',
@@ -530,7 +535,7 @@ class Fifu_Settings_Manager {
             self::OBSOLETE_FREE_ISBN_OPTIONS,
             self::OBSOLETE_FREE_HTML_MEDIA_OPTIONS,
             self::OBSOLETE_FREE_VIDEO_OPTIONS,
-            self::OBSOLETE_FREE_POPUP_REDIRECTION_OPTIONS,
+            self::OBSOLETE_FREE_POPUP_OPTIONS,
             self::OBSOLETE_FREE_OTFCDN_OPTIONS,
             self::OBSOLETE_FREE_BLOCK_UPLOAD_OPTIONS,
             self::OBSOLETE_FREE_REPLACE_BBPRESS_OPTIONS,

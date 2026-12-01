@@ -4,7 +4,7 @@
  * Plugin Name: Featured Image from URL (FIFU)
  * Plugin URI: https://fifu.app/
  * Description: Add remote featured images and WooCommerce product images from external URLs. Save storage, speed up imports, and use featured videos with FIFU PRO.
- * Version: 6.1.9
+ * Version: 6.2.0
  * Author: fifu.app
  * Author URI: https://fifu.app/
  * Requires at least: 6.2
@@ -87,6 +87,7 @@ $helper_includes = [
     FIFU_INCLUDES_DIR . '/meta/class-fifu-term-image-alt-read-service.php',
     FIFU_INCLUDES_DIR . '/meta/class-fifu-term-image-url-read-service.php',
     FIFU_INCLUDES_DIR . '/meta/class-fifu-post-image-url-read-service.php',
+    FIFU_INCLUDES_DIR . '/meta/class-fifu-post-redirection-read-service.php',
     FIFU_INCLUDES_DIR . '/meta/class-fifu-post-image-alt-read-service.php',
     FIFU_INCLUDES_DIR . '/meta/class-fifu-post-image-urls.php',
     FIFU_INCLUDES_DIR . '/meta/class-fifu-image-display-policy.php',

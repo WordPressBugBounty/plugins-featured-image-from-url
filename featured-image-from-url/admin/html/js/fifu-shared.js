@@ -9,38 +9,12 @@
      * @returns {string}
      */
     function fifuCdnAdjust(url) {
-        if (!url) return url;
+        if (!/^(?:https?:)?\/\/drive(?:\.usercontent)?\.google\.com\//i.test(url)) return url;
 
-        var isGDrive =
-            url.indexOf('https://drive.google.com') !== -1 ||
-            url.indexOf('https://drive.usercontent.google.com') !== -1;
-
-        if (!isGDrive) return url;
-
-        // Cloudinary fetch CDN
-        return 'https://res.cloudinary.com/glide/image/fetch/' + encodeURIComponent(url);
+        const preview = new URL(window.fifuDrivePreview.endpoint);
+        preview.searchParams.set('source', url);
+        return preview.href;
     }
 
     window.fifu_cdn_adjust = fifuCdnAdjust;
 }(window));
-
-(function () {
-    function applyFifuQuickBackgrounds() {
-        document.querySelectorAll('.fifu-quick').forEach(function (el) {
-            var original = el.getAttribute('image-url');
-            if (!original) return;
-
-            var adjust = window.fifu_cdn_adjust || function (value) { return value; };
-            var cdn = adjust(original);
-            if (cdn !== original) {
-                el.style.backgroundImage = "url('" + cdn + "')";
-            }
-        });
-    }
-
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', applyFifuQuickBackgrounds);
-    } else {
-        applyFifuQuickBackgrounds();
-    }
-}());

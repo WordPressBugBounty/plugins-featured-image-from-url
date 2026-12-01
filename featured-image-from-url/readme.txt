@@ -4,7 +4,7 @@ Donate link: https://www.paypal.com/donate/?hosted_button_id=KY7MRYTANZN9A
 Tags: featured image, image url, external image, remote image, product image
 Requires at least: 6.2
 Tested up to: 7.2
-Stable tag: 6.1.9
+Stable tag: 6.2.0
 Requires PHP: 8.1
 WC requires at least: 4.0
 WC tested up to: 11.3.1
@@ -55,6 +55,7 @@ All features in this section are available in FIFU Free.
 #### Featured images and settings
 
 * **Featured image from URL:** Set remote featured images for posts, pages, and custom post types.
+* **Page Redirection:** Link a featured image to a destination of your choice using the Forwarding URL field.
 * **Quick Editor:** Manage remote featured images directly from WordPress content lists. Preview, replace, or remove images without opening individual posts.
 * **Replace Not Found Image:** Display a fallback if an external image fails, without changing the saved URL.
 * **Broken Link Checker:** Check featured image URLs in the background and list links that repeatedly fail in the Link Checker settings.
@@ -198,7 +199,6 @@ FIFU PRO extends several import, affiliate, and gallery workflows.
 * **bbPress:** Add and display images for supported bbPress forums, topics, and replies.
 * **BuddyBoss Platform:** Display remote images in supported BuddyBoss activity content.
 * **Media popups:** Configure popup display for compatible media.
-* **Image click redirection:** Link featured images to a configured destination URL when visitors click them.
 * **Shortcodes:** Display supported FIFU images, galleries, sliders, and taxonomy images with PRO shortcodes.
 
 ### Integrations across Free and PRO
@@ -323,6 +323,10 @@ No. Featured videos, featured audio, featured sliders, and remote media gallerie
 
 == Changelog ==
 
+= 6.2.0 =
+* New: Enable Page Redirection and enter a Forwarding URL below the Image URL field to choose where a featured image takes visitors when clicked.
+* Fix: Google Drive images now display correctly in WordPress admin previews.
+
 = 6.1.9 =
 * Fix: Fixed a security issue when displaying images on the site and in admin previews.
 * Fix: Featured images no longer disappear after pasting an image URL in the post editor.
@@ -398,6 +402,9 @@ No. Featured videos, featured audio, featured sliders, and remote media gallerie
 * Compatibility: Added support for WordPress 7.1.2 and WooCommerce 11.1.2.
 
 == Upgrade Notice ==
+
+= 6.2.0 =
+* You can now link featured images to another page with FIFU Free. This release also fixes Google Drive image previews.
 
 = 6.1.9 =
 * This security update also fixes disappearing featured images in the post editor. Requires WordPress 6.2 or later.

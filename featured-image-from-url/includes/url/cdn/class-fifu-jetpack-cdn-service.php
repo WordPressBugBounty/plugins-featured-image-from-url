@@ -110,7 +110,7 @@ final class Fifu_Jetpack_Cdn_Service
 
     private static function is_pubcdn_url(string $url): bool
     {
-        return $url !== '' && strpos($url, 'wp.fifu.app') !== false;
+        return strcasecmp((string) wp_parse_url($url, PHP_URL_HOST), 'wp.fifu.app') === 0;
     }
 
     private static function is_direct_photon_url(string $url): bool

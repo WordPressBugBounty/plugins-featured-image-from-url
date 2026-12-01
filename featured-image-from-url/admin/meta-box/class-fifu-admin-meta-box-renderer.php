@@ -4,7 +4,17 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+require_once dirname(__DIR__) . '/class-fifu-admin-drive-preview.php';
+
 class Fifu_Admin_Meta_Box_Renderer {
+
+    public static function render_redirection_box($post): void {
+        if (!$post instanceof WP_Post) {
+            return;
+        }
+        $redirection = Fifu_Post_Redirection_Read_Service::get_redirection_url((int) $post->ID);
+        include FIFU_ADMIN_DIR . '/html/meta-box-redirection.html';
+    }
 
     public static function render_featured_media_box( $post ): void {
         if (!$post instanceof WP_Post) {
@@ -49,6 +59,7 @@ class Fifu_Admin_Meta_Box_Renderer {
         }
 
         $is_debug_enabled = Fifu_Options_Utils::is_on('fifu_debug');
+        $show_redirection = $post->post_type !== 'product' && Fifu_Options_Utils::is_on('fifu_redirection');
         $fifu = Fifu_Meta_Box_Strings::get_featured_image_box_strings();
         include FIFU_ADMIN_DIR . '/html/meta-box.html';
     }

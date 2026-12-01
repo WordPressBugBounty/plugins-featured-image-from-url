@@ -17,6 +17,8 @@ if (file_exists($renderer_file)) {
 
 require_once FIFU_ADMIN_DIR . '/meta-box/class-fifu-admin-product-category-fields.php';
 
+add_action('wp_ajax_' . Fifu_Admin_Drive_Preview::ACTION, [Fifu_Admin_Drive_Preview::class, 'redirect']);
+
 add_action(
     'add_meta_boxes',
     [ Fifu_Admin_Meta_Box_Manager::class, 'register_meta_boxes' ]

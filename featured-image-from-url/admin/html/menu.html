@@ -3301,7 +3301,7 @@
 
                 <div class="fifubox">
 
-                    <h2><a href="https://fifu.app/#go-pricing" target="_blank" class="fifu-pro-link fifu-pro-inline" aria-label="FIFU PRO"><span class="dashicons dashicons-lock fifu-pro-icon"></span></a><i class="fa-solid fa-up-right-from-square"></i> <?php $fifu['title']['redirection']() ?></h2>
+                    <h2><i class="fa-solid fa-up-right-from-square"></i> <?php $fifu['title']['redirection']() ?></h2>
 
                     <div class="greybox">
 
@@ -3317,26 +3317,21 @@
                                 <form
                                     id="fifu_form_redirection"
                                     action="javascript:void(0)"
-                                    method="post"
-                                    onsubmit="return false;">
+                                    method="post">
+                                    <?php wp_nonce_field(Fifu_Admin_Menu::ACTION_SETTINGS, 'nonce_fifu_form_redirection'); ?>
                                     <input
-                                        type="button"
-                                        href="javascript:void(0)"
+                                        type="submit"
                                         id="fifu_toggle_redirection"
-                                        onclick="return false;"
+                                        onclick="invert('redirection')"
                                         name="fifu_toggle_redirection"
-                                        class="toggleoff"
+                                        class="<?php echo esc_attr($enable_redirection); ?>"
                                         value=""
-                                        style="display:block;border:none"
-                                        aria-disabled="true"
-                                        tabindex="-1">
+                                        style="display:block;border:none">
                                     <input
                                         type="hidden"
                                         id="fifu_input_redirection"
                                         name="fifu_input_redirection"
-                                        value="off"
-                                        disabled
-                                        aria-disabled="true">
+                                        value="">
                                 </form>
                             </th>
                         </tr>

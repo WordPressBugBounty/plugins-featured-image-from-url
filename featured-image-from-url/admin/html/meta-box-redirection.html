@@ -1,0 +1,10 @@
+<div class="fifu-featured-media-icon-input">
+    <span class="dashicons dashicons-external" aria-hidden="true"></span>
+    <input id="fifu_input_redirection"
+           type="text"
+           name="fifu_input_redirection"
+           aria-label="<?php esc_attr_e('Forwarding URL', FIFU_SLUG); ?>"
+           placeholder="<?php esc_attr_e('Forwarding URL', FIFU_SLUG); ?>"
+           value="<?php echo esc_attr($redirection ?? ''); ?>" />
+</div>
+<?php wp_nonce_field('fifu_redirection_' . $post->ID, 'fifu_redirection_nonce', false); ?>

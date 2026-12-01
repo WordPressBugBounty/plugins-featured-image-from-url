@@ -32,6 +32,7 @@ fifu_debug:<?php echo $enable_debug ?>;
 fifu_default_cpt:<?php echo $default_cpt ?>;
 fifu_default_url:<?php echo $default_url ?>;
 fifu_error_url:<?php echo $error_url ?>;
+fifu_redirection:<?php echo esc_html($enable_redirection) ?>;
 fifu_enable_default_url:<?php echo $enable_default_url ?>;
 fifu_order_email:<?php echo $enable_order_email ?>;
 fifu_fake:<?php echo $enable_fake ?>;

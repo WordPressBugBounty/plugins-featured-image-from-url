@@ -197,7 +197,7 @@ class Fifu_CLI_Command extends \WP_CLI_Command {
      * : Toggles the popup notice for missing media.
      *
      * [--redirection=<on|off>]
-     * : Toggles redirects from missing media URLs.
+     * : Toggles forwarding links on featured images.
      *
      * [--validate-featured-image-urls=<on|off>]
      * : Enables or disables Broken Link Checker for featured image URLs.
@@ -340,7 +340,9 @@ class Fifu_CLI_Command extends \WP_CLI_Command {
             return;
         }
         if (array_key_exists('redirection', $assoc_args)) {
-            self::warn('Page Redirection is available in FIFU PRO.');
+            if (in_array($assoc_args['redirection'], ['on', 'off'], true)) {
+                update_option('fifu_redirection', 'toggle' . $assoc_args['redirection'], 'no');
+            }
             return;
         }
     }

@@ -483,6 +483,20 @@ final class Fifu_Post_Save_Service
             return;
         }
 
+        if (isset($_POST['fifu_input_redirection'], $_POST['fifu_redirection_nonce'])
+            && is_string($_POST['fifu_input_redirection']) && is_string($_POST['fifu_redirection_nonce'])
+            && Fifu_Options_Utils::is_on('fifu_redirection') && current_user_can('edit_post', $postId)
+            && wp_verify_nonce(wp_unslash($_POST['fifu_redirection_nonce']), 'fifu_redirection_' . $postId)) {
+            $value = trim(wp_unslash($_POST['fifu_input_redirection']));
+            $url = esc_url_raw($value, ['http', 'https']);
+            if (str_starts_with($url, '/')) {
+                $url = WP_Http::make_absolute_url($url, home_url('/'));
+            }
+            if ($url !== '' || $value === '') {
+                fifu_update_or_delete($postId, 'fifu_redirection_url', $url);
+            }
+        }
+
         $post_content = get_post_field('post_content', $postId);
         $request_content = '';
         if (isset($_POST['content']) && !is_array($_POST['content'])) {

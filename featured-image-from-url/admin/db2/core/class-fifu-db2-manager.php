@@ -13,11 +13,13 @@ class Fifu_Db2_Manager {
         'image',
         'iframe',
         'finder',
+        'redirect',
     ];
 
     private const WRITABLE_KEY_TYPES = [
         'image',
         'finder',
+        'redirect',
     ];
 
     /** @var array<string, int|null> */
@@ -646,7 +648,7 @@ class Fifu_Db2_Manager {
         if (!$this->isWritableKeyType($keyType)) {
             return false;
         }
-        return $keyType !== 'image' || ($keyIndex ?? 0) === 0;
+        return !in_array($keyType, ['image', 'redirect'], true) || ($keyIndex ?? 0) === 0;
     }
 
     private function resolveKeyId(string $keyType): ?int {

@@ -24,6 +24,7 @@ jQuery(document).ready(function ($) {
     // woocommerce lightbox/zoom
     disableClick($);
     disableLink($);
+    fifuLinkFeaturedImages(fifuImageVars);
 
     // zoomImg
     setTimeout(function () {
@@ -43,6 +44,68 @@ jQuery(document).ready(function ($) {
             jQuery(this).css('position', 'relative');
     });
 });
+
+function fifuLinkFeaturedImages(vars) {
+    if (!vars.fifu_redirection || vars.fifu_is_front_page) return;
+
+    // Some themes output a thumbnail URL directly, bypassing the WordPress thumbnail filter.
+    function imageKey(value, local) {
+        if (!value) return '';
+        try {
+            const url = new URL(value, document.baseURI);
+            const path = local ? url.pathname.replace(/-\d+x\d+(?=\.[^./]+$)/, '') : url.pathname;
+            return url.host + path + (local ? '' : url.search);
+        } catch {
+            return '';
+        }
+    }
+
+    const local = !vars.fifu_main_image_url;
+    const featured = imageKey(vars.fifu_main_image_url || vars.fifu_local_image_url, local);
+    for (const image of document.images) {
+        let target = image.getAttribute('data-fifu-forwarding-url');
+        if (!target && vars.fifu_forwarding_url && featured) {
+            const matches = [image.currentSrc, image.getAttribute('src')].some(src => imageKey(src, local) === featured);
+            if (matches) target = vars.fifu_forwarding_url;
+        }
+        if (!target) continue;
+
+        let href;
+        try {
+            href = new URL(target, document.baseURI);
+        } catch {
+            continue;
+        }
+        if (href.protocol !== 'https:' && href.protocol !== 'http:') continue;
+
+        let link = image.closest('a');
+        if (link && (link.textContent.trim() || link.querySelectorAll('img').length > 1)) {
+            // The theme links the entire card. Keep its title and other images pointing to the post.
+            image.dataset.fifuForwardingUrl = href.href;
+            image.setAttribute('role', 'link');
+            image.tabIndex = 0;
+            image.addEventListener('click', fifuOpenFeaturedImageLink);
+            image.addEventListener('keydown', fifuOpenFeaturedImageLink);
+            continue;
+        }
+        if (!link) {
+            link = document.createElement('a');
+            const content = image.closest('picture') || image;
+            content.before(link);
+            link.appendChild(content);
+        }
+        link.href = href.href;
+        link.target = '_blank';
+        link.relList.add('noopener');
+    }
+}
+
+function fifuOpenFeaturedImageLink(event) {
+    if (event.type === 'keydown' && event.key !== 'Enter') return;
+    event.preventDefault();
+    event.stopPropagation();
+    window.open(event.currentTarget.dataset.fifuForwardingUrl, '_blank', 'noopener');
+}
 
 function isValidImgClass(className) {
     // bimber

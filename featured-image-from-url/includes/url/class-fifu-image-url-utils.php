@@ -201,10 +201,6 @@ class Fifu_Image_Url_Utils {
             return true;
         }
 
-        if ( strpos( $url, 'https://res.cloudinary.com/glide/' ) === 0 ) {
-            return true;
-        }
-
         for ( $i = 0; $i <= 3; $i++ ) {
             if ( strpos( $url, "https://i{$i}.wp.com" ) === 0 ) {
                 return true;

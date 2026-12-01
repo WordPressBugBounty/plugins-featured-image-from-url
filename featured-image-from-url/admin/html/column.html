@@ -1,3 +1,4 @@
+<?php $preview_url = Fifu_Admin_Drive_Preview::get_url((string) ($url ?? '')); ?>
 <div
     class="fifu-quick"
     post-id="<?php echo esc_attr($post_id ?? '') ?>"
@@ -5,6 +6,7 @@
     video-src="<?php echo esc_url($video_src ?? '') ?>"
     is-ctgr="<?php echo esc_attr($is_ctgr) ?>"
     image-url="<?php echo esc_url($image_url ?? '') ?>"
+    <?php if (str_starts_with($preview_url, 'https://wp.fifu.app/')) : ?>data-preview-url="<?php echo esc_url($preview_url); ?>"<?php endif; ?>
     is-variable="<?php echo esc_attr($is_variable) ?>"
-    style="height: <?php echo esc_attr($height) ?>px; width: <?php echo esc_attr($width) ?>px; background:url('<?php echo esc_url($url ?? '') ?>') no-repeat center center; background-size:cover; <?php echo esc_attr($border) ?>; cursor:pointer; border-radius: 8px;">
+    style="height: <?php echo esc_attr($height) ?>px; width: <?php echo esc_attr($width) ?>px; background:url('<?php echo esc_url($preview_url) ?>') no-repeat center center; background-size:cover; <?php echo esc_attr($border) ?>; cursor:pointer; border-radius: 8px;">
 </div>

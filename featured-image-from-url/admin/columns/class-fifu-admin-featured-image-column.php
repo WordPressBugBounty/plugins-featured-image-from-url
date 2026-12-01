@@ -6,6 +6,8 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+require_once dirname(__DIR__) . '/class-fifu-admin-drive-preview.php';
+
 /**
  * Coordinator for the featured image column UI inside the admin list tables.
  */
@@ -80,12 +82,7 @@ final class Fifu_Admin_Featured_Image_Column
         wp_enqueue_style('fancy-box-css', 'https://cdnjs.cloudflare.com/ajax/libs/fancybox/3.5.7/jquery.fancybox.css');
         wp_enqueue_script('fancy-box-js', 'https://cdnjs.cloudflare.com/ajax/libs/fancybox/3.5.7/jquery.fancybox.min.js');
         wp_enqueue_style('fifu-column-css', plugins_url('/admin/html/css/column.css', FIFU_PLUGIN_FILE), [], Fifu_Plugin_Info::get_enqueue_version());
-        wp_enqueue_script(
-            'fifu-shared-js',
-            plugins_url('/admin/html/js/fifu-shared.js', FIFU_PLUGIN_FILE),
-            array(),
-            Fifu_Plugin_Info::get_enqueue_version()
-        );
+        Fifu_Admin_Drive_Preview::enqueue_assets();
         wp_register_style('fifu-search-lightbox-css', plugins_url('/admin/html/css/search-lightbox.css', FIFU_PLUGIN_FILE), [], Fifu_Plugin_Info::get_enqueue_version());
         wp_enqueue_style('fifu-search-lightbox-css');
         wp_enqueue_script('fifu-search-lightbox-js', plugins_url('/admin/html/js/search-lightbox.js', FIFU_PLUGIN_FILE), ['jquery'], Fifu_Plugin_Info::get_enqueue_version());

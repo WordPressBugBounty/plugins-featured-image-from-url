@@ -39,10 +39,14 @@ class Fifu_Frontend_Assets {
         $base64_main_image_url = null;
         $error_url = Fifu_Settings_Manager::sanitize_error_url(get_option('fifu_error_url'));
 
-        if (Fifu_Options_Utils::is_on('fifu_block') || ($error_url !== null && $error_url !== '') || Fifu_Theme_Detector::is_flatsome_active() || (!Fifu_Woocommerce_Display_Configuration::is_lightbox_enabled() && $is_product)) {
+        $redirection = Fifu_Options_Utils::is_on('fifu_redirection') && !is_front_page() && !is_home();
+        if ($redirection || Fifu_Options_Utils::is_on('fifu_block') || ($error_url !== null && $error_url !== '') || Fifu_Theme_Detector::is_flatsome_active() || (!Fifu_Woocommerce_Display_Configuration::is_lightbox_enabled() && $is_product)) {
             wp_enqueue_script('fifu-image-js', plugins_url('/includes/html/js/image.js', FIFU_PLUGIN_FILE), array('jquery'), Fifu_Plugin_Info::get_enqueue_version());
             wp_localize_script('fifu-image-js', 'fifuImageVars', [
                 'fifu_block' => Fifu_Options_Utils::is_on('fifu_block'),
+                'fifu_redirection' => $redirection,
+                'fifu_forwarding_url' => $redirection && is_singular()
+                    ? Fifu_Post_Redirection_Read_Service::get_redirection_url((int) get_queried_object_id()) : null,
                 'fifu_is_front_page' => is_front_page() || is_home(),
                 'fifu_woo_lbox_enabled' => Fifu_Woocommerce_Display_Configuration::is_lightbox_enabled(),
                 'fifu_error_url' => $error_url ?: '',

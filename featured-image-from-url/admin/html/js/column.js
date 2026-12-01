@@ -14,7 +14,6 @@ jQuery(document).ready(function () {
 function fifu_check_image_validity() {
     jQuery('div.fifu-quick').each(function () {
         var $div = jQuery(this);
-        var imageUrl = fifu_cdn_adjust($div.attr('image-url'));
         var postId = $div.attr('post-id');
 
         // Skip if already processed
@@ -22,6 +21,7 @@ function fifu_check_image_validity() {
             return;
         }
         $div.data('fifu-processed', true);
+        var imageUrl = $div.attr('data-preview-url') || fifu_cdn_adjust($div.attr('image-url'));
 
         // IMAGE NOT FOUND: set background only, do NOT set placeholder for <img>
         if (imageUrl) {
@@ -220,7 +220,9 @@ function fifu_render_variable_product_selector(data) {
     const parentHeight = fifu_escape_html(parentDisplay.height || parentDisplay['height'] || 40);
     const parentWidth = fifu_escape_html(parentDisplay.width || parentDisplay['width'] || 40);
     const parentBorder = fifu_escape_html(parentDisplay.border || parentDisplay['border'] || '');
-    const parentImageUrl = fifu_escape_html(parentDisplay.image_url || parentDisplay['image-url'] || '');
+    const parentImage = parentDisplay.image_url || parentDisplay['image-url'] || '';
+    const parentImageUrl = fifu_escape_html(parentImage);
+    const parentPreview = fifu_escape_html(fifu_cdn_adjust(parentImage));
     const columnLayout = '<colgroup><col style="width:64px"><col><col style="width:40px"></colgroup>';
     let html = '<div id="fifu-variable-selector-content" class="fifu-variable-selector-content" data-variable-product="1" style="background:white; padding:10px; border-radius:1em;">';
     html += '<div style="background-color:#32373c; text-align:center; width:100%; color:white; padding:6px; border-radius:5px;">' + fifu_escape_html(fifuColumnVars.labelVariable) + '</div>';
@@ -229,7 +231,7 @@ function fifu_render_variable_product_selector(data) {
     html += '<tr class="color">';
     html += '<th style="font-weight:unset">' + parentId + '</th>';
     html += '<th style="font-weight:unset">' + title + '</th>';
-    html += '<th style="font-weight:unset"><div class="fifu-quick" post-id="' + parentId + '" is-ctgr="" image-url="' + parentImageUrl + '" is-variable="" data-fifu-lazy-item="1" data-parent-id="' + parentId + '" style="height:' + parentHeight + 'px;width:' + parentWidth + 'px;background:url(\'' + parentImageUrl + '\') no-repeat center center;background-size:cover;' + parentBorder + 'cursor:pointer;"></div></th>';
+    html += '<th style="font-weight:unset"><div class="fifu-quick" post-id="' + parentId + '" is-ctgr="" image-url="' + parentImageUrl + '" is-variable="" data-fifu-lazy-item="1" data-parent-id="' + parentId + '" style="height:' + parentHeight + 'px;width:' + parentWidth + 'px;background:url(\'' + parentPreview + '\') no-repeat center center;background-size:cover;' + parentBorder + 'cursor:pointer;"></div></th>';
     html += '</tr></tbody></table><br>';
     html += '<div style="background-color:#32373c; text-align:center; width:100%; color:white; padding:6px; border-radius:5px;">' + fifu_escape_html(fifuColumnVars.labelVariation) + '</div>';
     html += '<table style="text-align:left; width:100%">' + columnLayout + '<tbody>';
@@ -241,8 +243,9 @@ function fifu_render_variable_product_selector(data) {
         const width = fifu_escape_html(display.width || 40);
         const border = fifu_escape_html(display.border || '');
         const image = fifu_escape_html(display.image_url || '');
+        const preview = fifu_escape_html(fifu_cdn_adjust(display.image_url || ''));
         const label = Object.values(attrs).filter(Boolean).join(' / ');
-        html += '<tr class="color"><th style="font-weight:unset">' + variationId + '</th><th style="font-weight:unset">' + fifu_escape_html(label) + '</th><th style="font-weight:unset"><div class="fifu-quick" post-id="' + variationId + '" is-ctgr="" image-url="' + image + '" is-variable="" data-fifu-lazy-item="1" data-parent-id="' + parentId + '" data-fifu-readonly-variation="1" title="Variation" style="height:' + height + 'px;width:' + width + 'px;background:url(\'' + image + '\') no-repeat center center;background-size:cover;' + border + 'cursor:pointer;"></div></th></tr>';
+        html += '<tr class="color"><th style="font-weight:unset">' + variationId + '</th><th style="font-weight:unset">' + fifu_escape_html(label) + '</th><th style="font-weight:unset"><div class="fifu-quick" post-id="' + variationId + '" is-ctgr="" image-url="' + image + '" is-variable="" data-fifu-lazy-item="1" data-parent-id="' + parentId + '" data-fifu-readonly-variation="1" title="Variation" style="height:' + height + 'px;width:' + width + 'px;background:url(\'' + preview + '\') no-repeat center center;background-size:cover;' + border + 'cursor:pointer;"></div></th></tr>';
     });
     html += '</tbody></table>';
     html += fifuColumnVars.isDebugEnabled ? '<button id="fifu-copy-debug-data-button" class="fifu-quick-button fifu-copy-debug-data-button" type="button" onclick="fifu_copy_quick_edit_debug_data(' + parentId + ', this, false)"><span class="dashicons dashicons-clipboard fifu-copy-debug-data-icon" aria-hidden="true"></span><span class="fifu-copy-debug-data-label">' + fifu_escape_html(fifuColumnVars.buttonCopyDebugData) + '</span></button>' : '';

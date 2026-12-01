@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 defined('ABSPATH') || exit;
 
+require_once dirname(__DIR__) . '/class-fifu-admin-drive-preview.php';
+
 /**
  * Admin UI for WooCommerce product category image fields.
  *

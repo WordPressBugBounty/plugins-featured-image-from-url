@@ -44,7 +44,6 @@ class Fifu_Image_Cdn_Resize_Service {
         }
 
         if ( strpos( $original_image_url, 'https://thumbnails.odycdn.com' ) !== 0 &&
-            strpos( $original_image_url, 'https://res.cloudinary.com/glide/' ) !== 0 &&
             Fifu_Jetpack_Cdn_Service::is_blocked_source( $original_image_url ) ) {
             return $out;
         }

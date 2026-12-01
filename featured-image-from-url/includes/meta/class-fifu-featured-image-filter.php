@@ -49,6 +49,14 @@ class Fifu_Featured_Image_Filter {
             return '';
         }
 
+        if (Fifu_Options_Utils::is_on('fifu_redirection') && !is_admin() && !is_front_page() && !is_home()
+            && $image->get_attribute('fifu-category') === null && $image->get_attribute('data-fifu-forwarding-url') === null) {
+            $forwarding_url = Fifu_Post_Redirection_Read_Service::get_redirection_url($post_id);
+            if ($forwarding_url !== null) {
+                $image->set_attribute('data-fifu-forwarding-url', $forwarding_url);
+            }
+        }
+
         $custom_alt = $url ? Fifu_Post_Image_Alt_Read_Service::get_image_alt($post_id) : null;
         if (!$custom_alt || $image->get_attribute('alt') !== null) {
             // WordPress title filters can return character references intended for display.

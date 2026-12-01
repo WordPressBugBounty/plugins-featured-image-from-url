@@ -157,6 +157,7 @@ final class Fifu_Admin_Menu
         $enable_cdn_content = get_option('fifu_cdn_content');
         $enable_reset = get_option('fifu_reset');
         $enable_fake = get_option('fifu_fake');
+        $enable_redirection = Fifu_Options_Utils::is_on('fifu_redirection') ? 'toggleon' : 'toggleoff';
         $enable_block = get_option('fifu_block') === 'toggleon'
             ? 'toggleon'
             : 'toggleoff';

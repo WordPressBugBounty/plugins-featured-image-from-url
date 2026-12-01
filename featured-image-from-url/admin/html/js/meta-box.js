@@ -638,6 +638,16 @@ function fifu_set_dataform_featured_image_disabled(disabled) {
         );
 
     function updateField(field, shouldDisable) {
+        // Gutenberg renders its own attachment thumbnail, including after a save.
+        const thumbnail = field.querySelector('img.media-edit__thumbnail');
+        if (thumbnail) {
+            const source = thumbnail.getAttribute('src');
+            const preview = window.fifu_cdn_adjust(source);
+            if (preview !== source) {
+                thumbnail.setAttribute('src', preview);
+            }
+        }
+
         if (shouldDisable) {
             if (!field.hasAttribute('inert')) {
                 field.setAttribute('inert', '');
@@ -736,7 +746,8 @@ function fifu_set_dataform_featured_image_disabled(disabled) {
             if (observerTarget) {
                 observer.observe(observerTarget, {
                     childList: true,
-                    subtree: true
+                    subtree: true,
+                    attributeFilter: ['src']
                 });
             }
         }

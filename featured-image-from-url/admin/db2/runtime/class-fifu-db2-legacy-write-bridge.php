@@ -41,6 +41,18 @@ class Fifu_Db2_Legacy_Write_Bridge {
                 return $ok;
             }
 
+            if ($meta_key === 'fifu_redirection_url') {
+                if ($this->is_empty_url($url)) {
+                    if (!$this->db2_key_type_exists('redirect')) {
+                        return false;
+                    }
+                    $manager = fifu_db2_manager();
+                    return !$manager->getPostMapping($post_id, 'redirect', 0)
+                        || $this->write_service->delete_post_redirect($post_id) > 0;
+                }
+                return $this->write_service->save_post_redirect($post_id, $url);
+            }
+
             if ($meta_key === 'fifu_image_alt') {
                 if ($this->is_empty_alt($url)) {
                     if (!$this->db2_key_type_exists('image')) {
@@ -219,7 +231,6 @@ class Fifu_Db2_Legacy_Write_Bridge {
     private function is_removed_phase_four_meta_key(string $meta_key): bool {
         return $meta_key === 'fifu_video_url'
             || $meta_key === 'fifu_custom_video_url'
-            || $meta_key === 'fifu_redirection_url'
             || $meta_key === 'fifu_list_video_url'
             || $meta_key === 'fifu_ctgr_video_url'
             || preg_match('/^fifu_video_url_\d+$/', $meta_key) === 1;
