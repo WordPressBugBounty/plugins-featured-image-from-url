@@ -9,6 +9,17 @@ if (!defined('ABSPATH')) {
 // Comments must be in English.
 // Registers lifecycle hooks that keep FIFU attachments in sync.
 
+add_action('rest_api_init', static function (): void {
+    foreach (Fifu_Post_Type_Utils::get_post_types() as $post_type) {
+        add_action(
+            'rest_after_insert_' . $post_type,
+            [Fifu_Post_Attachment_Sync_Service::class, 'preserve_rest_selected_upload'],
+            10,
+            2
+        );
+    }
+});
+
 $fifuPostAttachmentSyncCallback = static function (
     $post_id,
     $post,

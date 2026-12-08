@@ -4,7 +4,7 @@ Donate link: https://www.paypal.com/donate/?hosted_button_id=KY7MRYTANZN9A
 Tags: featured image, image url, external image, remote image, product image
 Requires at least: 6.2
 Tested up to: 7.2
-Stable tag: 6.2.0
+Stable tag: 6.2.1
 Requires PHP: 8.1
 WC requires at least: 4.0
 WC tested up to: 11.3.1
@@ -323,6 +323,9 @@ No. Featured videos, featured audio, featured sliders, and remote media gallerie
 
 == Changelog ==
 
+= 6.2.1 =
+* Fix: When automatic featured images are enabled and overwriting is turned off, saving a post or page now keeps the featured image you chose from the Media Library or set by URL.
+
 = 6.2.0 =
 * New: Enable Page Redirection and enter a Forwarding URL below the Image URL field to choose where a featured image takes visitors when clicked.
 * Fix: Google Drive images now display correctly in WordPress admin previews.
@@ -402,6 +405,9 @@ No. Featured videos, featured audio, featured sliders, and remote media gallerie
 * Compatibility: Added support for WordPress 7.1.2 and WooCommerce 11.1.2.
 
 == Upgrade Notice ==
+
+= 6.2.1 =
+* Update if saving a post or page replaced your chosen featured image with an image from the content.
 
 = 6.2.0 =
 * You can now link featured images to another page with FIFU Free. This release also fixes Google Drive image previews.

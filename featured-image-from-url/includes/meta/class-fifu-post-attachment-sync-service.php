@@ -186,6 +186,29 @@ class Fifu_Post_Attachment_Sync_Service
     }
 
     /**
+     * Core applies featured_media after save_post auto-detection and before final attachment sync.
+     */
+    public static function preserve_rest_selected_upload($post, $request): void
+    {
+        if (!$post instanceof \WP_Post || !$request instanceof \WP_REST_Request) {
+            return;
+        }
+
+        $selected_id = (int) $request->get_param('featured_media');
+        if ($selected_id <= 0 || $selected_id !== (int) get_post_thumbnail_id($post->ID)) {
+            return;
+        }
+
+        if (has_block('fifu/image', $post) || !Fifu_Post_Meta_Utils::has_local_featured_image($post->ID)) {
+            return;
+        }
+
+        if (Fifu_Post_Image_Url_Read_Service::get_image_url($post->ID) !== null) {
+            Fifu_Developer_Media_Service::set_image($post->ID, '');
+        }
+    }
+
+    /**
      * Sync the FIFU "fake" featured attachment for a given post ID.
      *
      * Responsibility: mirror the behavior of admin/db.php::update_fake_attach_id().

@@ -67,7 +67,8 @@ final class Fifu_External_Media_Auto_Detect_Service
     {
         $postId = is_numeric($postId) ? (int) $postId : 0;
 
-        if ($postId <= 0 || !$post instanceof \WP_Post) {
+        // WordPress redirects revision metadata writes to the parent post.
+        if ($postId <= 0 || !$post instanceof \WP_Post || $post->post_type === 'revision') {
             return;
         }
 
